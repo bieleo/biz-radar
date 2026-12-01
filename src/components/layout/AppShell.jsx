@@ -6,6 +6,7 @@ import { NavLinks } from "@/components/layout/NavLinks";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
+import { LOCAL_MODE } from "@/lib/local/mode";
 
 function SidebarBody({ onNavigate }) {
   const { user, logout } = useAuth();
@@ -22,12 +23,12 @@ function SidebarBody({ onNavigate }) {
           <p className="truncate text-sm font-medium text-white/90">{user?.full_name || user?.email}</p>
           <p className="truncate text-[11px] text-white/40">{user?.email}</p>
         </div>
-        <button
+        {LOCAL_MODE ? <p className="px-2 text-xs text-white/60">Modo local · solo este ordenador</p> : <button
           onClick={() => logout()}
           className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-white/50 transition-colors hover:bg-white/5 hover:text-white"
         >
           <LogOut className="h-3.5 w-3.5" /> Cerrar sesión
-        </button>
+        </button>}
         <p className="flex items-start gap-1.5 px-2 text-[10px] leading-relaxed text-white/30">
           <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0" />
           Datos públicos con atribución. Sin envío automático de comunicaciones (RGPD/LSSI).

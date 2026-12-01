@@ -9,6 +9,7 @@ import { extractSiteData } from "@/lib/server/extract.server";
 import { computeOpportunity, SIGNAL_KEYS } from "@/lib/scoring";
 import { normalizeUrl } from "@/lib/format";
 import { BENEFITS, sectorByValue, sectorLabel } from "@/lib/sectors";
+import { LOCAL_MODE } from "@/lib/local/mode";
 
 function parseJson(value, fallback) {
   try {
@@ -118,6 +119,18 @@ export const enrichCandidate = createServerFn({ method: "POST" })
       );
     }
 
+    // The hosted scanner's DNS/redirect safety has not been validated on private PCs.
+    // Do not fetch arbitrary websites from the local network until a hardened scanner is ready.
+    if (LOCAL_MODE) {
+      const opportunity = computeOpportunity({ website, phone: candidate.phone, email: "", signals: {}, socials: {} });
+      return finish({
+        signals: JSON.stringify(allSinDatos("Modo local: usa la auditoría manual.")),
+        provenance: "{}", opportunities: JSON.stringify(opportunity.opportunities),
+        absences: JSON.stringify(opportunity.absences), score: opportunity.score,
+        score_breakdown: JSON.stringify(opportunity.breakdown), summary: opportunity.summary,
+        error: "Auditoría web automática desactivada en la versión local de prueba.",
+      }, "Análisis preliminar local sin visitar la web");
+    }
     const robots = await robotsAllows(website);
     if (!robots.allowed) {
       const opportunity = computeOpportunity({
@@ -329,7 +342,15 @@ Inversión orientativa: ${setupPrice} € de instalación (pago único) y ${mont
 
 Estructura: saludo breve, diagnóstico honesto con lo observado, qué proponemos (3 o 4 puntos concretos), beneficios para el negocio, inversión, siguiente paso sin presión. Máximo 450 palabras, tono profesional y cercano, sin emojis. Cuando falte un dato escribe "no consta". Devuelve solo el texto de la propuesta.`;
 
-    const content = await base44.asServiceRole.integrations.Core.InvokeLLM({ prompt });
+    const suggested = [...new Set((sector?.recommendations || []).map(String))].slice(0, 3);
+    const content = LOCAL_MODE ? [
+      "Hola, equipo de " + candidate.name + ":",
+      "Nos gustaría valorar con vosotros posibles mejoras digitales. " + (enrichment?.summary || "Todavía no hemos verificado vuestra presencia digital."),
+      "Proponemos revisar " + (suggested.length ? suggested.join("; ") : "la web, la atención al cliente y las tareas repetitivas") + ". La propuesta se ajustará a lo que confirmemos en una conversación.",
+      "El objetivo es facilitar el contacto, ahorrar tareas manuales y mejorar la atención, sin garantizar resultados.",
+      "Inversión orientativa: " + setupPrice + " € de instalación y " + monthlyPrice + " €/mes de mantenimiento.",
+      "¿Os interesaría una breve conversación para valorar si encaja con vuestras necesidades?",
+    ].join("\n\n") : await base44.asServiceRole.integrations.Core.InvokeLLM({ prompt });
 
     const proposal = await base44.entities.Proposal.create({
       candidate_id: candidate.id,

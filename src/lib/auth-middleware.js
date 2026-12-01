@@ -1,13 +1,18 @@
 import { createClientFromRequest, getAccessToken } from "@base44/sdk";
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
+import { LOCAL_MODE } from "@/lib/local/mode";
 
 // Both middlewares hand handlers the same lazy `context.getBase44()`: a
 // function, not the client, because the client needs the platform headers and
 // a handler that never touches Base44 must still answer without them. The
 // platform sets those headers on every request that reaches the server; a
 // visitor's Authorization header makes the client act as that visitor.
-const withGetBase44 = (next, request = getRequest()) => {
+const withGetBase44 = async (next, request = getRequest()) => {
+  if (LOCAL_MODE) {
+    const { localServerClient } = await import("@/lib/local/client.server");
+    return next({ context: { getBase44: () => localServerClient(request) } });
+  }
   let client;
   return next({ context: { getBase44: () => (client ??= createClientFromRequest(request)) } });
 };
@@ -17,7 +22,7 @@ const withGetBase44 = (next, request = getRequest()) => {
 // access rules apply). Anonymous visitors send nothing and get an anonymous client.
 export const authMiddleware = createMiddleware({ type: "function" })
   .client(async ({ next }) => {
-    const token = typeof window === "undefined" ? null : getAccessToken();
+    const token = LOCAL_MODE || typeof window === "undefined" ? null : getAccessToken();
     return next({ headers: token ? { Authorization: `Bearer ${token}` } : {} });
   })
   .server(({ next }) => withGetBase44(next));

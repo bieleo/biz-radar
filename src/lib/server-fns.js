@@ -76,7 +76,7 @@ export const enrichCandidate = createServerFn({ method: "POST" })
       const opportunity = computeOpportunity({
         website: "",
         phone: candidate.phone,
-        email: "",
+        email: candidate.email || "",
         signals: {},
         socials: {},
       });
@@ -100,7 +100,7 @@ export const enrichCandidate = createServerFn({ method: "POST" })
       const opportunity = computeOpportunity({
         website,
         phone: candidate.phone,
-        email: "",
+        email: candidate.email || "",
         signals: {},
         socials: {},
       });
@@ -122,7 +122,7 @@ export const enrichCandidate = createServerFn({ method: "POST" })
     // The hosted scanner's DNS/redirect safety has not been validated on private PCs.
     // Do not fetch arbitrary websites from the local network until a hardened scanner is ready.
     if (LOCAL_MODE) {
-      const opportunity = computeOpportunity({ website, phone: candidate.phone, email: "", signals: {}, socials: {} });
+      const opportunity = computeOpportunity({ website, phone: candidate.phone, email: candidate.email || "", signals: {}, socials: {} });
       return finish({
         signals: JSON.stringify(allSinDatos("Modo local: usa la auditoría manual.")),
         provenance: "{}", opportunities: JSON.stringify(opportunity.opportunities),
@@ -136,7 +136,7 @@ export const enrichCandidate = createServerFn({ method: "POST" })
       const opportunity = computeOpportunity({
         website,
         phone: candidate.phone,
-        email: "",
+        email: candidate.email || "",
         signals: {},
         socials: {},
       });
@@ -160,7 +160,7 @@ export const enrichCandidate = createServerFn({ method: "POST" })
       const opportunity = computeOpportunity({
         website,
         phone: candidate.phone,
-        email: "",
+        email: candidate.email || "",
         signals: {},
         socials: {},
       });
@@ -187,7 +187,7 @@ export const enrichCandidate = createServerFn({ method: "POST" })
     const opportunity = computeOpportunity({
       website,
       phone: candidate.phone,
-      email: contacts.email,
+      email: contacts.email || candidate.email || "",
       signals,
       socials: {
         instagram: contacts.instagram,
@@ -329,7 +329,7 @@ Negocio: ${candidate.name}
 Sector: ${sectorLabel(candidate.sector)}
 Distrito: ${candidate.district || "no consta"}
 Web: ${enrichment?.final_url || candidate.website || "no consta"}
-Contacto localizado: email ${enrichment?.email || "no consta"}, teléfono ${enrichment?.phone || candidate.phone || "no consta"}, WhatsApp ${enrichment?.whatsapp || "no consta"}.
+Contacto localizado: email ${enrichment?.email || candidate.email || "no consta"}, teléfono ${enrichment?.phone || candidate.phone || "no consta"}, WhatsApp ${enrichment?.whatsapp || "no consta"}.
 Resumen del análisis: ${enrichment?.summary || "sin enriquecimiento previo"}
 Señales técnicas comprobadas: ${signalsText || "sin datos"}
 Indicios detectados: ${opportunities.map((o) => o.label || o.titulo).join(", ") || "sin datos"}

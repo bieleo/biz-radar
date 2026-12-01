@@ -10,7 +10,7 @@ import { ManualBusinessDialog } from "@/components/radar/ManualBusinessDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
-import { rankBusinesses, sameLocation } from "@/lib/search-priority";
+import { rankBusinesses, sameLocation, publicEmail } from "@/lib/search-priority";
 import { sectorLabel } from "@/lib/sectors";
 
 const MapPanel = lazy(() => import("@/components/radar/MapPanel"));
@@ -33,6 +33,7 @@ function RadarPage() {
   const [manualOpen, setManualOpen] = useState(false);
   const [webFilter, setWebFilter] = useState("all");
   const [phoneOnly, setPhoneOnly] = useState(false);
+  const [emailOnly, setEmailOnly] = useState(false);
   const [shown, setShown] = useState(25);
 
   const runSearch = async () => {
@@ -107,7 +108,7 @@ function RadarPage() {
     toast.success(`${saved} negocios añadidos al CRM.`);
   };
 
-  const filtered = rankBusinesses(result?.items || []).filter(item => (webFilter === "all" || (webFilter === "no" ? !item.website : Boolean(item.website))) && (!phoneOnly || item.phone));
+  const filtered = rankBusinesses(result?.items || []).filter(item => (webFilter === "all" || (webFilter === "no" ? !item.website : Boolean(item.website))) && (!phoneOnly || item.phone) && (!emailOnly || publicEmail(item.email)));
   const items = filtered.slice(0,shown);
 
   return (
@@ -131,6 +132,7 @@ function RadarPage() {
       <div className="panel flex flex-wrap items-center gap-3 p-3 text-xs">
         <label>Web <select className="ml-1 rounded border border-border bg-background p-1.5" value={webFilter} onChange={e=>{setWebFilter(e.target.value);setShown(25);}}><option value="all">Todas</option><option value="no">No consta web</option><option value="yes">Web registrada</option></select></label>
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={phoneOnly} onChange={e=>setPhoneOnly(e.target.checked)} /> Con teléfono</label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={emailOnly} onChange={e=>{setEmailOnly(e.target.checked);setShown(25);}} /> Con email</label>
         <a className="text-[#0F766E] underline" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([sectorLabel(filters.sector),filters.district==="todas"?"":filters.district,"Barcelona"].join(" "))} target="_blank" rel="noopener noreferrer">Ampliar en Google Maps (manual)</a>
       </div>
 

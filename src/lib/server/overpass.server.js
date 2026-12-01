@@ -1,7 +1,7 @@
 import { BARCELONA_BBOX, DISTRICTS, districtForPoint, districtByName } from "@/lib/districts";
 import { sectorByValue } from "@/lib/sectors";
 import { dedupeKey } from "@/lib/format";
-import { rankBusinesses } from "@/lib/search-priority";
+import { rankBusinesses, publicEmail } from "@/lib/search-priority";
 
 // Se lanzan todos a la vez y gana el primero que responde bien: los servidores
 // públicos de Overpass tienen colas muy variables.
@@ -68,11 +68,12 @@ function cleanPhone(value) {
     .trim();
 }
 
-function confidenceOf(tags, website, phone, address) {
+function confidenceOf(tags, website, phone, address, email) {
   let score = 35;
   if (address) score += 20;
   if (website) score += 20;
   if (phone) score += 15;
+  if (email) score += 10;
   if (tags.opening_hours) score += 10;
   return Math.min(100, score);
 }
@@ -88,6 +89,7 @@ function normalizeElement(element, sectorValue, today) {
   const address = [street, tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ");
   const website = (tags.website || tags["contact:website"] || "").trim();
   const phone = cleanPhone(tags.phone || tags["contact:phone"]);
+  const email = publicEmail(tags["contact:email"]) || publicEmail(tags.email);
   const district = districtForPoint(lat, lng);
 
   return {
@@ -97,12 +99,13 @@ function normalizeElement(element, sectorValue, today) {
     address,
     website,
     phone,
+    email,
     lat,
     lng,
     source: "openstreetmap",
     source_label: SOURCE_LABEL,
     source_date: today,
-    confidence: confidenceOf(tags, website, phone, address),
+    confidence: confidenceOf(tags, website, phone, address, email),
     external_id: `${element.type}/${element.id}`,
     dedupe_key: address ? dedupeKey(name, address) : dedupeKey(name, "") + "|" + lat.toFixed(5) + "," + lng.toFixed(5),
     status: "nuevo",

@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { Globe, MapPin, Phone, Plus, Check, ExternalLink } from "lucide-react";
+import { Globe, MapPin, Phone, Mail, Plus, Check, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { displayUrl, formatDate, mapsUrl } from "@/lib/format";
 import { sectorLabel } from "@/lib/sectors";
-import { preliminary } from "@/lib/search-priority";
+import { preliminary, publicEmail } from "@/lib/search-priority";
 
 export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, savingKey }) {
   return (
@@ -13,6 +13,7 @@ export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, sa
         const savedId = savedIds[key];
         const active = key === selectedKey;
         const opportunity = preliminary(item);
+        const email = publicEmail(item.email);
         return (
           <li
             key={key}
@@ -62,6 +63,7 @@ export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, sa
                 </p>
               )}
               {!item.website && <p>Web no registrada · verificar</p>}
+              <p className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0" /> {email ? <a href={"mailto:" + email} className="break-all text-[#0F766E] hover:underline" onClick={e=>e.stopPropagation()}>{email}</a> : <span>Email no publicado en las fuentes consultadas</span>}</p>
               {item.phone && (
                 <p className="flex items-center gap-1.5">
                   <Phone className="h-3.5 w-3.5 shrink-0" /> {item.phone}

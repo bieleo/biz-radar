@@ -1,6 +1,8 @@
 @echo off
 cd /d "%~dp0"
-echo Deten primero BizRadar con Ctrl+C. No se borrara .wrangler.
+echo Comprobando que BizRadar esta detenido...
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Iniciar-BizRadar.ps1" -CheckStopped
+if errorlevel 1 goto fail
 git switch bizradar-local-preview
 if errorlevel 1 goto fail
 git pull --ff-only origin bizradar-local-preview

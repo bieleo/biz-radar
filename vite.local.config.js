@@ -11,6 +11,14 @@ export default defineConfig(({ command, mode }) => {
     server: { host: "127.0.0.1", port: 5173, strictPort: true, cors: false },
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     plugins: [
+      { name: "bizradar-local-health", configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.method !== "GET" || req.url !== "/__bizradar_health") return next();
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          res.end("BIZRADAR_LOCAL_READY_V1");
+        });
+      } },
       { name: "local-document-stub", resolveId(id) { if (id === "base44:document") return "\0local-document"; },
         load(id) { if (id === "\0local-document") return "export function Base44Scripts(){ return null; }"; } },
       cloudflare({ configPath: "wrangler.local.jsonc", viteEnvironment: { name: "ssr" }, inspectorPort: false }),

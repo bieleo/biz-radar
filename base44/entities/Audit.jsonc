@@ -1,0 +1,78 @@
+{
+  "name": "Audit",
+  "type": "object",
+  "properties": {
+    "candidate_id": {
+      "type": "string"
+    },
+    "website": {
+      "type": "string"
+    },
+    "checklist": {
+      "type": "string",
+      "description": "JSON con los puntos de la auditor\u00eda manual"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "score": {
+      "type": "number"
+    },
+    "created_label": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidate_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

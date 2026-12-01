@@ -1,0 +1,131 @@
+{
+  "name": "Enrichment",
+  "type": "object",
+  "properties": {
+    "candidate_id": {
+      "type": "string"
+    },
+    "website": {
+      "type": "string"
+    },
+    "final_url": {
+      "type": "string"
+    },
+    "http_status": {
+      "type": "number"
+    },
+    "email": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "whatsapp": {
+      "type": "string"
+    },
+    "instagram": {
+      "type": "string"
+    },
+    "facebook": {
+      "type": "string"
+    },
+    "linkedin": {
+      "type": "string"
+    },
+    "google_maps_url": {
+      "type": "string"
+    },
+    "booking_url": {
+      "type": "string"
+    },
+    "booking_provider": {
+      "type": "string"
+    },
+    "signals": {
+      "type": "string",
+      "description": "JSON con el estado de cada se\u00f1al t\u00e9cnica"
+    },
+    "provenance": {
+      "type": "string",
+      "description": "JSON con la procedencia y confianza de cada dato"
+    },
+    "opportunities": {
+      "type": "string",
+      "description": "JSON con indicios de oportunidad"
+    },
+    "absences": {
+      "type": "string",
+      "description": "JSON con ausencias comprobadas"
+    },
+    "score": {
+      "type": "number"
+    },
+    "score_breakdown": {
+      "type": "string",
+      "description": "JSON con el desglose explicable de la puntuaci\u00f3n"
+    },
+    "summary": {
+      "type": "string",
+      "description": "Resumen del an\u00e1lisis en lenguaje natural"
+    },
+    "fetched_at": {
+      "type": "string"
+    },
+    "error": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidate_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

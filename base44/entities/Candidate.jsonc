@@ -1,0 +1,159 @@
+{
+  "name": "Candidate",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nombre comercial del negocio"
+    },
+    "sector": {
+      "type": "string",
+      "description": "Clave del sector (dentistas, inmobiliarias...)"
+    },
+    "district": {
+      "type": "string",
+      "description": "Distrito de Barcelona"
+    },
+    "address": {
+      "type": "string",
+      "description": "Direcci\u00f3n postal si consta en la fuente"
+    },
+    "website": {
+      "type": "string",
+      "description": "Web publicada en la fuente (puede estar vac\u00eda)"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Tel\u00e9fono comercial p\u00fablico si consta"
+    },
+    "lat": {
+      "type": "number"
+    },
+    "lng": {
+      "type": "number"
+    },
+    "source": {
+      "type": "string",
+      "description": "Identificador de la fuente (openstreetmap, manual)"
+    },
+    "source_label": {
+      "type": "string",
+      "description": "Nombre legible de la fuente"
+    },
+    "source_date": {
+      "type": "string",
+      "description": "Fecha de consulta de la fuente"
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Confianza del registro 0-100 seg\u00fan datos publicados"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "nuevo",
+        "revisar",
+        "contactado",
+        "interesado",
+        "descartado",
+        "cliente"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "blue",
+        "purple",
+        "gray",
+        "green"
+      ],
+      "default": "nuevo"
+    },
+    "favorite": {
+      "type": "boolean",
+      "default": false
+    },
+    "notes": {
+      "type": "string",
+      "description": "Notas libres del consultor"
+    },
+    "dedupe_key": {
+      "type": "string",
+      "description": "Clave normalizada para detectar duplicados"
+    },
+    "external_id": {
+      "type": "string",
+      "description": "Identificador en la fuente (OSM id)"
+    },
+    "score": {
+      "type": "number",
+      "description": "Puntuaci\u00f3n de oportunidad preliminar 0-100"
+    },
+    "score_summary": {
+      "type": "string",
+      "description": "Explicaci\u00f3n breve de la puntuaci\u00f3n"
+    },
+    "enriched": {
+      "type": "boolean",
+      "default": false
+    },
+    "last_enriched": {
+      "type": "string"
+    },
+    "status_changed_date": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

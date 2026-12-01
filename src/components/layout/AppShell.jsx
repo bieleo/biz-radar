@@ -15,10 +15,10 @@ function SidebarBody({ onNavigate }) {
       <div className="px-2">
         <Brand />
       </div>
-      <div className="mt-8 flex-1">
+      <div className="mt-6 min-h-0 flex-1 overflow-y-auto pr-1">
         <NavLinks onNavigate={onNavigate} />
       </div>
-      <div className="mt-6 space-y-3 border-t border-white/10 pt-4">
+      <div className="mt-3 shrink-0 space-y-3 border-t border-white/10 pt-4">
         <div className="px-2">
           <p className="truncate text-sm font-medium text-white/90">{user?.full_name || user?.email}</p>
           <p className="truncate text-[11px] text-white/40">{user?.email}</p>

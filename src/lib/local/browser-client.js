@@ -1,5 +1,5 @@
 import { localEntityRpc } from "./rpc";
-const entities = Object.fromEntries(["Candidate","Activity","Audit","Enrichment","Proposal"].map(entity => [
+const entities = Object.fromEntries(["Candidate","Activity","Audit","Enrichment","Proposal","Campaign","EmailTemplate","Task","Setting"].map(entity => [
   entity, Object.fromEntries(["get","list","filter","count","aggregate","create","update","delete"].map(action => [
     action, (...args) => localEntityRpc({data:{entity,action,args}})
   ]))

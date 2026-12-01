@@ -2,8 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getRequest } from "@tanstack/react-start/server";
 import { localServerClient } from "./client.server";
+import { ENTITY_NAMES } from "./store";
 const input = z.object({
-  entity: z.enum(["Candidate", "Activity", "Audit", "Enrichment", "Proposal"]),
+  entity: z.enum(ENTITY_NAMES),
   action: z.enum(["get","list","filter","count","aggregate","create","update","delete"]),
   args: z.array(z.unknown()).max(2)
 });

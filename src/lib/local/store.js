@@ -1,5 +1,5 @@
 // Small single-user KV adapter; compatible with the entity calls used by BizRadar.
-export const ENTITY_NAMES = ["Candidate", "Activity", "Audit", "Enrichment", "Proposal"];
+export const ENTITY_NAMES = ["Candidate", "Activity", "Audit", "Enrichment", "Proposal", "Campaign", "EmailTemplate", "Task", "Setting"];
 const LOCAL_USER = { id: "local-user", full_name: "BizRadar local", email: "", role: "admin" };
 const error = (message, status = 400) => Object.assign(new Error(message), { status });
 const clean = (value) => {
@@ -36,7 +36,8 @@ export function createLocalStore(kv) {
       const key = sort.replace(/^-/, "");
       items.sort((a,b) => (sort.startsWith("-") ? -1 : 1) * String(a[key] ?? "").localeCompare(String(b[key] ?? "")));
       const limit = Math.min(1000, Math.max(0, Number(options.limit ?? 100) || 0));
-      return { items: items.slice(0,limit), total: items.length };
+      const offset = Math.max(0, Math.trunc(Number(options.offset) || 0));
+      return { items: items.slice(offset,offset+limit), total: items.length };
     };
     return [name, {
       get, filter, list: options => filter({},options),

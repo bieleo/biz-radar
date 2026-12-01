@@ -2,11 +2,11 @@
 export const normalizeName = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 export function preliminary(item) {
   const hasWeb = Boolean(String(item.website || "").trim());
-  const censusOnly = item.source === "censo_municipal" && !item.matched_in?.some(s=>s==="OpenStreetMap" || s==="Directorio de restaurantes");
+  const directoryOnly = ["censo_municipal", "directorio_restaurantes"].includes(item.source) && !item.matched_in?.includes("OpenStreetMap");
   // Municipal census never publishes web; do not reward that missing field as if verified.
-  const score = hasWeb ? 25 : censusOnly ? 45 : 65;
+  const score = hasWeb ? 25 : directoryOnly ? 45 : 65;
   const reason = hasWeb ? "Web publicada: comprobar reservas, chat y automatización."
-    : censusOnly ? "El censo no informa de webs; comprobar presencia digital."
+    : directoryOnly ? "El directorio consultado no informa de webs; comprobar presencia digital."
     : "Web no registrada en la fuente; posible oportunidad, pendiente de verificar.";
   return { score, reason };
 }

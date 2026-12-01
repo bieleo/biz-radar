@@ -1,3 +1,5 @@
+import { linkedinUrl } from "../linkedin.js";
+
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PHONE_RE = /(?:\+34[\s.-]?)?(?:6|7|8|9)\d{2}[\s.-]?\d{3}[\s.-]?\d{3}/g;
 const IGNORED_EMAIL = /(sentry|wixpress|example\.|domain\.|email\.com|\.png|\.jpg|\.jpeg|\.gif|\.webp|\.svg|@2x)/i;
@@ -5,7 +7,6 @@ const IGNORED_EMAIL = /(sentry|wixpress|example\.|domain\.|email\.com|\.png|\.jp
 const SOCIALS = {
   instagram: /https?:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9_.]{2,}/i,
   facebook: /https?:\/\/(?:www\.)?facebook\.com\/(?!tr\?)[A-Za-z0-9_.\-/]{2,}/i,
-  linkedin: /https?:\/\/(?:[a-z]{2}\.)?linkedin\.com\/(?:company|in)\/[A-Za-z0-9_\-%]{2,}/i,
 };
 
 const BOOKING = [
@@ -74,6 +75,12 @@ export function extractSiteData(html, finalUrl) {
     const match = html.match(re);
     if (match) socials[key] = match[0];
   }
+  const companyLinks = new Set(
+    [...html.matchAll(/<a\b[^>]*\s+href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)]
+      .map((match) => linkedinUrl(match[1] ?? match[2] ?? match[3]))
+      .filter(Boolean),
+  );
+  if (companyLinks.size === 1) socials.linkedin = [...companyLinks][0];
 
   const mapsMatch = html.match(/https?:\/\/(?:maps\.app\.goo\.gl|(?:www\.)?google\.[a-z.]+\/maps)[^"'\s<)]*/i);
   const bookingProvider = BOOKING.find((b) => b.re.test(html));

@@ -17,6 +17,7 @@ import { ProposalPanel } from "@/components/candidate/ProposalPanel";
 import { ActivityTimeline } from "@/components/candidate/ActivityTimeline";
 import { StatusControl } from "@/components/candidate/StatusControl";
 import { NotesCard } from "@/components/candidate/NotesCard";
+import { LinkedInReviewCard } from "@/components/candidate/LinkedInReviewCard";
 import { formatDate } from "@/lib/format";
 import { sectorLabel } from "@/lib/sectors";
 
@@ -216,6 +217,7 @@ function CandidatePage() {
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-6 lg:self-start">
           <StatusControl candidate={candidate} onChange={changeStatus} onToggleFavorite={toggleFavorite} />
           <ContactsCard candidate={candidate} enrichment={enrichment} />
+          <LinkedInReviewCard key={candidate.id} candidate={candidate} enrichment={enrichment} onSaved={refresh} />
           <NotesCard candidate={candidate} onSaved={refresh} />
           <section className="panel p-4 text-[11px] leading-relaxed text-muted-foreground">
             <p className="field-label">Fuente del registro</p>

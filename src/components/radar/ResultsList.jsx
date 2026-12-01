@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Globe, MapPin, Phone, Plus, Check, ExternalLink } from "lucide-react";
+import { linkedinSearch } from "@/lib/linkedin";
 import { Button } from "@/components/ui/button";
 import { displayUrl, formatDate, mapsUrl } from "@/lib/format";
 import { sectorLabel } from "@/lib/sectors";
@@ -64,6 +65,12 @@ export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, sa
                 {item.source_label} · {formatDate(item.source_date)}
               </span>
               <div className="flex items-center gap-1.5">
+                <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-[11px]">
+                  <a href={linkedinSearch(item.name)} target="_blank" rel="noopener noreferrer"
+                    onClick={(event) => event.stopPropagation()}>
+                    LinkedIn
+                  </a>
+                </Button>
                 <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-[11px]">
                   <a
                     href={mapsUrl(item)}

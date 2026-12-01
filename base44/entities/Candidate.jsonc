@@ -76,6 +76,10 @@
       "type": "string",
       "description": "Notas libres del consultor"
     },
+    "linkedin_company_url": { "type": "string" },
+    "linkedin_observation": { "type": "string" },
+    "linkedin_evidence_url": { "type": "string" },
+    "linkedin_observation_kind": { "type": "string", "enum": ["indicio", "publicada"], "default": "indicio" },
     "dedupe_key": {
       "type": "string",
       "description": "Clave normalizada para detectar duplicados"

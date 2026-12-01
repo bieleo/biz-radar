@@ -9,3 +9,7 @@ Ejecuta Abrir-BizRadar.cmd con doble clic o, con el servidor detenido, Actualiza
 ## Accesos directos Windows
 
 Abrir-BizRadar.cmd arranca el servidor en una ventana minimizada, comprueba la respuesta de la aplicación y abre el navegador predeterminado. Si ya hay una instancia de BizRadar, reutiliza esa instancia. Si el puerto pertenece a otra aplicación o a una versión anterior, avisa y no mata procesos. Para detener el servidor, restaura la ventana minimizada y pulsa Ctrl+C. Actualizar-BizRadar.cmd comprueba primero que el puerto esté libre y no elimina datos. Crear-Accesos-BizRadar.cmd asigna un icono de radar a los accesos directos existentes que apuntan a estos archivos, o crea los que falten. La política de ejecución RemoteSigned se aplica solo al proceso de PowerShell, no modifica la configuración global.
+
+## Cierre automático en Windows
+
+El acceso Abrir-BizRadar abre una ventana tipo aplicación de Edge (Chrome como alternativa), con perfil separado. El lanzador conserva la entrada estándar del servidor Vite que inicia y, al cerrar esa ventana, le pide cerrar de manera ordenada. Puede tardar unos segundos. No cierra navegadores personales ni servidores que arrancaste manualmente. La primera vez detén el servidor antiguo antes de usar este modo. Los datos siguen en .wrangler. Si Edge permanece en segundo plano o el cierre se demora, comprueba la ventana minimizada del lanzador; no se fuerza el cierre de la base de datos. El cierre con navegador normal abierto manualmente no se controla.

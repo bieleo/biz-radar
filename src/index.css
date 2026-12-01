@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 212 45% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 212 45% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 212 45% 12%;
+    --primary: 205 62% 16%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 200 35% 95%;
+    --secondary-foreground: 205 62% 16%;
+    --muted: 205 25% 96%;
+    --muted-foreground: 213 14% 44%;
+    --accent: 177 62% 95%;
+    --accent-foreground: 190 80% 22%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 24% 90%;
+    --input: 210 24% 88%;
+    --ring: 178 65% 38%;
+    --chart-1: 178 65% 40%;
+    --chart-2: 205 62% 26%;
+    --chart-3: 199 89% 48%;
+    --chart-4: 43 74% 60%;
+    --chart-5: 262 40% 60%;
+    --radius: 0.75rem;
+    --font-heading: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 212 45% 12%;
+    --sidebar-primary: 205 62% 16%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 177 62% 95%;
+    --sidebar-accent-foreground: 190 80% 22%;
+    --sidebar-border: 210 24% 92%;
+    --sidebar-ring: 178 65% 38%;
+  }
+
+  .dark {
+    --background: 212 45% 8%;
+    --foreground: 210 40% 96%;
+    --card: 212 40% 11%;
+    --card-foreground: 210 40% 96%;
+    --popover: 212 40% 11%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 178 65% 45%;
+    --primary-foreground: 205 62% 12%;
+    --secondary: 212 30% 16%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 212 30% 16%;
+    --muted-foreground: 213 15% 65%;
+    --accent: 212 30% 18%;
+    --accent-foreground: 178 65% 70%;
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 212 25% 20%;
+    --input: 212 25% 22%;
+    --ring: 178 65% 45%;
+    --sidebar-background: 212 45% 9%;
+    --sidebar-foreground: 210 40% 96%;
+    --sidebar-primary: 178 65% 45%;
+    --sidebar-primary-foreground: 205 62% 12%;
+    --sidebar-accent: 212 30% 16%;
+    --sidebar-accent-foreground: 178 65% 70%;
+    --sidebar-border: 212 25% 18%;
+    --sidebar-ring: 178 65% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    /* Evita el desplazamiento lateral por sombras o textos largos en móvil. */
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight;
+  }
+}
+
+@layer components {
+  .page-title {
+    @apply font-heading text-2xl font-semibold tracking-tight text-primary sm:text-3xl;
+  }
+
+  .panel {
+    @apply rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,35,58,0.04)];
+  }
+
+  .field-label {
+    @apply text-xs font-medium uppercase tracking-wider text-muted-foreground;
+  }
+
+  .data-value {
+    @apply font-mono text-sm tabular-nums;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--font-body);
+  background: #eef3f7;
+  z-index: 0;
+}

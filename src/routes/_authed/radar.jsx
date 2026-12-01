@@ -10,6 +10,8 @@ import { ManualBusinessDialog } from "@/components/radar/ManualBusinessDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
+import { rankBusinesses, sameLocation } from "@/lib/search-priority";
+import { sectorLabel } from "@/lib/sectors";
 
 const MapPanel = lazy(() => import("@/components/radar/MapPanel"));
 
@@ -29,6 +31,9 @@ function RadarPage() {
   const [savingKey, setSavingKey] = useState("");
   const [savingAll, setSavingAll] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [webFilter, setWebFilter] = useState("all");
+  const [phoneOnly, setPhoneOnly] = useState(false);
+  const [shown, setShown] = useState(25);
 
   const runSearch = async () => {
     setLoading(true);
@@ -36,11 +41,16 @@ function RadarPage() {
     try {
       const response = await searchBusinesses({ data: filters });
       setResult(response);
+      setShown(25);
       setSelectedKey(null);
-      const existing = await base44.entities.Candidate.list({ limit: 300 });
+      const existing = await base44.entities.Candidate.list({ limit: 1000 });
       const map = {};
       for (const candidate of existing.items) {
         if (candidate.dedupe_key) map[candidate.dedupe_key] = candidate.id;
+      }
+      for (const item of response.items || []) {
+        const found = existing.items.find(candidate => sameLocation(candidate,item));
+        if (found) map[item.dedupe_key || item.external_id] = found.id;
       }
       setSavedIds(map);
       if (response.note) toast.info(response.note);
@@ -54,6 +64,7 @@ function RadarPage() {
 
   const saveOne = async (item) => {
     const key = item.dedupe_key || item.external_id;
+    if (savedIds[key]) return {id:savedIds[key]};
     setSavingKey(key);
     try {
       const existing = await base44.entities.Candidate.filter({ dedupe_key: item.dedupe_key }, { limit: 1 });
@@ -81,7 +92,7 @@ function RadarPage() {
   };
 
   const saveAll = async () => {
-    const pending = (result?.items || []).filter((item) => !savedIds[item.dedupe_key || item.external_id]);
+    const pending = items.filter((item) => !savedIds[item.dedupe_key || item.external_id]);
     if (!pending.length) {
       toast.info("Todos los resultados visibles ya están guardados.");
       return;
@@ -96,7 +107,8 @@ function RadarPage() {
     toast.success(`${saved} negocios añadidos al CRM.`);
   };
 
-  const items = result?.items || [];
+  const filtered = rankBusinesses(result?.items || []).filter(item => (webFilter === "all" || (webFilter === "no" ? !item.website : Boolean(item.website))) && (!phoneOnly || item.phone));
+  const items = filtered.slice(0,shown);
 
   return (
     <div className="space-y-5">
@@ -115,6 +127,12 @@ function RadarPage() {
       </header>
 
       <SearchForm filters={filters} onChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))} onSubmit={runSearch} loading={loading} />
+
+      <div className="panel flex flex-wrap items-center gap-3 p-3 text-xs">
+        <label>Web <select className="ml-1 rounded border border-border bg-background p-1.5" value={webFilter} onChange={e=>{setWebFilter(e.target.value);setShown(25);}}><option value="all">Todas</option><option value="no">No consta web</option><option value="yes">Web registrada</option></select></label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={phoneOnly} onChange={e=>setPhoneOnly(e.target.checked)} /> Con teléfono</label>
+        <a className="text-[#0F766E] underline" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([sectorLabel(filters.sector),filters.district==="todas"?"":filters.district,"Barcelona"].join(" "))} target="_blank" rel="noopener noreferrer">Ampliar en Google Maps (manual)</a>
+      </div>
 
       {error && (
         <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
@@ -149,7 +167,7 @@ function RadarPage() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground">
             <span>
-              <strong className="text-primary">{items.length}</strong> resultados · {result.source} ·{" "}
+              <strong className="text-primary">{items.length}</strong> de {filtered.length} resultados filtrados · {result.source} ·{" "}
               {formatDate(result.fetched_at, true)}
               {result.endpoint ? ` · ${result.endpoint}` : ""}
             </span>
@@ -164,6 +182,8 @@ function RadarPage() {
             </Button>
           </div>
 
+          {result.truncated && <p className="text-xs text-muted-foreground">Resultados limitados por la consulta. Prueba otro distrito o aumenta el límite; no representan todos los negocios.</p>}
+          {result.sources && <p className="text-xs text-muted-foreground">{result.sources.map(s=>s.name+": "+(s.ok?s.count+" encontrados":"sin respuesta")).join(" · ")}</p>}
           {items.length === 0 ? (
             <EmptyState icon={MapPinned} title="Sin resultados en esta combinación">
               {result.note || "Prueba con otro distrito o sector."}
@@ -197,6 +217,7 @@ function RadarPage() {
               </div>
             </div>
           )}
+          {filtered.length > shown && <Button variant="outline" onClick={()=>setShown(n=>n+25)}>Mostrar 25 más ({filtered.length-shown} restantes)</Button>}
         </>
       )}
 

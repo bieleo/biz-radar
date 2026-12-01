@@ -12,7 +12,7 @@ const SOURCES = [
 
 const NOTES = {
   todas:
-    "Consulta simultánea a OpenStreetMap y al censo municipal del Ajuntament. Los resultados se fusionan y se marca el negocio que aparece en ambas fuentes.",
+    "Consulta simultánea a OpenStreetMap y al censo municipal del Ajuntament. Para restaurantes se consulta también el directorio municipal. Se priorizan indicios de oportunidad; el límite no garantiza cobertura completa.",
   censo:
     "Censo de locales con actividad del Ajuntament de Barcelona (CC BY 4.0). No publica web ni teléfono: esos datos solo constan si los añades a mano.",
   osm: "Consulta real a OpenStreetMap (Overpass) con servidores de respaldo. No se usan APIs de pago y no se generan negocios de ejemplo.",
@@ -48,7 +48,7 @@ export function SearchForm({ filters, onChange, onSubmit, loading }) {
           <span className="field-label">Distrito</span>
           <Select value={filters.district} onValueChange={(value) => onChange({ district: value })}>
             <SelectTrigger className="mt-2 h-12 bg-white text-sm">
-              <SelectValue />
+              <SelectValue>{filters.district === "todas" ? "Toda Barcelona" : filters.district}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="todas">Toda Barcelona</SelectItem>
@@ -65,7 +65,7 @@ export function SearchForm({ filters, onChange, onSubmit, loading }) {
           <span className="field-label">Sector</span>
           <Select value={filters.sector} onValueChange={(value) => onChange({ sector: value })}>
             <SelectTrigger className="mt-2 h-12 bg-white text-sm">
-              <SelectValue />
+              <SelectValue>{SECTORS.find(s => s.value === filters.sector)?.label || "Elige sector"}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {SECTORS.map((sector) => (
@@ -91,7 +91,7 @@ export function SearchForm({ filters, onChange, onSubmit, loading }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {[10, 25, 50].map((limit) => (
+              {[10, 25, 50, 100, 250, 500].map((limit) => (
                 <SelectItem key={limit} value={String(limit)}>
                   {limit}
                 </SelectItem>

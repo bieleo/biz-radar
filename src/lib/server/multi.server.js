@@ -1,83 +1,22 @@
-// Búsqueda conjunta: lanza OpenStreetMap y el censo municipal a la vez y fusiona
-// los resultados por nombre normalizado, sin inventar campos que la fuente no trae.
 import { searchOverpass } from "@/lib/server/overpass.server";
 import { searchCensus, censusAvailable } from "@/lib/server/census.server";
+import { searchRestaurantDirectory } from "@/lib/server/restaurants.server";
+import { mergeBusinesses } from "@/lib/search-priority";
 
-const SOURCE_LABEL = "Todas las fuentes";
-
-const keyOf = (item) =>
-  String(item.name || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-export async function searchAllSources({ district, sector, limit }) {
-  const [osmResult, censusResult] = await Promise.allSettled([
-    searchOverpass({ district, sector, limit }),
-    searchCensus({ district, sector, limit }),
-  ]);
-
-  const osmOk = osmResult.status === "fulfilled";
-  const censusOk = censusResult.status === "fulfilled";
-  if (!osmOk && !censusOk) throw osmResult.reason || censusResult.reason;
-
-  const osm = osmOk ? osmResult.value : null;
-  const census = censusOk ? censusResult.value : null;
-
-  const merged = new Map();
-  const absorb = (item, label) => {
-    const key = keyOf(item);
-    if (!key) return;
-    const existing = merged.get(key);
-    if (!existing) {
-      merged.set(key, { ...item, matched_in: [label] });
-      return;
-    }
-    if (!existing.address && item.address) existing.address = item.address;
-    if (!existing.phone && item.phone) existing.phone = item.phone;
-    if (!existing.website && item.website) existing.website = item.website;
-    existing.confidence = Math.max(existing.confidence || 0, item.confidence || 0);
-    existing.matched_in = [...new Set([...existing.matched_in, label])];
-  };
-
-  for (const item of osm?.items || []) absorb(item, "OpenStreetMap");
-  for (const item of census?.items || []) absorb(item, "Censo municipal");
-
-  const items = [...merged.values()]
-    .map((item) => ({
-      ...item,
-      source_label:
-        item.matched_in.length > 1 ? "OpenStreetMap + Censo municipal" : item.source_label,
-    }))
-    .sort((a, b) => b.confidence - a.confidence || a.name.localeCompare(b.name, "es"))
-    .slice(0, limit);
-
-  const missing = [];
-  if (!osmOk) missing.push("OpenStreetMap");
-  if (!censusOk) missing.push("censo municipal");
-
-  let note = null;
-  if (items.length === 0) {
-    note = "Ninguna de las fuentes consultadas devolvió negocios con nombre y coordenadas para esa combinación.";
-  } else if (missing.length) {
-    note = `Se fusionaron los resultados disponibles: ${missing.join(" y ")} no respondió en esta consulta.`;
-  } else if (!censusAvailable(sector)) {
-    note = "El censo municipal no cubre este sector, así que los resultados vienen solo de OpenStreetMap.";
-  }
-
-  return {
-    items,
-    source: SOURCE_LABEL,
-    endpoint: null,
-    fetched_at: new Date().toISOString(),
-    total_found: merged.size,
-    district_center: osm?.district_center || census?.district_center || null,
-    sources: [
-      { name: "OpenStreetMap", count: osm?.items?.length || 0, ok: osmOk },
-      { name: "Censo municipal", count: census?.items?.length || 0, ok: censusOk },
-    ],
-    note,
-  };
+export async function searchAllSources({district,sector,limit}) {
+  const input={district,sector,limit};
+  const sources=[["OpenStreetMap",searchOverpass(input)]];
+  if(censusAvailable(sector)) sources.push(["Censo municipal",searchCensus(input)]);
+  if(sector==="restaurantes") sources.push(["Directorio de restaurantes",searchRestaurantDirectory(input)]);
+  const results=await Promise.allSettled(sources.map(s=>s[1]));
+  const good=results.flatMap((r,i)=>r.status==="fulfilled"?[[sources[i][0],r.value]]:[]);
+  if(!good.length) throw new Error("Ninguna fuente respondió. Prueba otra vez.");
+  const merged=mergeBusinesses(good.map(([name,result])=>[name,result.items||[]]));
+  const missing=results.flatMap((r,i)=>r.status==="rejected"?[sources[i][0]]:[]);
+  const limited=good.some(([,r])=>r.truncated || r.items.length>=limit);
+  return {items:merged.slice(0,limit),source:"Todas las fuentes",endpoint:null,fetched_at:new Date().toISOString(),
+    total_found:merged.length,truncated:limited||merged.length>limit,
+    district_center:good.find(([,r])=>r.district_center)?.[1].district_center||null,
+    sources:results.map((r,i)=>({name:sources[i][0],count:r.status==="fulfilled"?r.value.items.length:0,ok:r.status==="fulfilled"})),
+    note:missing.length?"Resultados parciales: no respondió "+missing.join(", ")+".":!merged.length?"No se encontraron negocios.":null};
 }

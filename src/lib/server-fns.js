@@ -31,7 +31,7 @@ export const searchBusinesses = createServerFn({ method: "POST" })
     z.object({
       district: z.string().min(1).max(40),
       sector: z.string().min(1).max(40),
-      limit: z.number().int().min(1).max(50),
+      limit: z.number().int().min(1).max(500),
       source: z.enum(["todas", "osm", "censo"]).optional(),
     }),
   )

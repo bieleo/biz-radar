@@ -16,7 +16,7 @@ import { sectorLabel } from "@/lib/sectors";
 const MapPanel = lazy(() => import("@/components/radar/MapPanel"));
 
 export const Route = createFileRoute("/_authed/radar")({
-  head: () => ({ meta: [{ title: "Radar · Radar IA Barcelona" }] }),
+  head: () => ({ meta: [{ title: "Radar · Biz Radar" }] }),
   component: RadarPage,
 });
 

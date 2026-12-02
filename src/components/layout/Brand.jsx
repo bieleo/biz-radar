@@ -10,7 +10,7 @@ export function Brand({ compact = false }) {
       {!compact && (
         <span className="leading-tight">
           <span className="block font-heading text-[15px] font-bold tracking-tight text-white">
-            Radar IA
+            Biz Radar
           </span>
           <span className="block text-[11px] font-medium uppercase tracking-[0.18em] text-white/45">
             Barcelona

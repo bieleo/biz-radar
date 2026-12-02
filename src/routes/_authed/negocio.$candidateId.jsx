@@ -22,7 +22,7 @@ import { formatDate } from "@/lib/format";
 import { sectorLabel } from "@/lib/sectors";
 
 export const Route = createFileRoute("/_authed/negocio/$candidateId")({
-  head: () => ({ meta: [{ title: "Ficha de negocio · Radar IA Barcelona" }] }),
+  head: () => ({ meta: [{ title: "Ficha de negocio · Biz Radar" }] }),
   component: CandidatePage,
 });
 

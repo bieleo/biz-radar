@@ -51,13 +51,28 @@ test("reparte encargos usando los trece perfiles instalados y valida la respuest
   assert.equal(chat.model, "test-local:4b");
 });
 
+test("el diagnóstico verifica el modelo sin generar texto y solo acepta consultas del propio sitio", async () => {
+  const { send, calls } = harness();
+  const headers = { host: "127.0.0.1:5173", "sec-fetch-site": "same-origin" };
+  assert.deepEqual(await send("estado", {}, { method: "GET", headers }), {
+    status: 200, body: { modelo: "test-local:4b" },
+  });
+  assert.equal((await send("estado", {}, { method: "GET", headers: { ...headers, "sec-fetch-site": "cross-site" } })).status, 403);
+  assert.equal((await send("estado", {}, { method: "GET", headers: { ...headers, origin: "http://otro.test" } })).status, 403);
+  assert.deepEqual(calls.map(call => call.endpoint), ["tags", "show"]);
+  const fueraDeLinea = harness({ tags: new Error("offline") });
+  const respuesta = await fueraDeLinea.send("estado", {}, { method: "GET", headers });
+  assert.equal(respuesta.status, 503);
+  assert.match(respuesta.body.error, /Abre Ollama/);
+});
+
 test("la ejecución incluye el perfil real, preferencias y aportaciones anteriores en sus roles", async () => {
   const { send, calls } = harness({ chat: { done: true, message: { content: "Propuesta para el salón" } } });
   const body = { objetivo, ...tarea, contexto: "Oferta aprobada", preferencias: "Usa un tono cercano." };
   assert.deepEqual(await send("ejecutar", body), { status: 200, body: { entrega: "Propuesta para el salón" } });
   const [system, user] = calls.at(-1).data.messages;
   assert.match(system.content, /ficha del negocio/);
-  assert.match(system.content, /solo dispones del texto/);
+  assert.match(system.content, /Nunca afirmes haber accedido al CRM/);
   assert.equal(user.role, "user");
   assert.equal(JSON.parse(user.content).preferencias, body.preferencias);
   assert.equal(JSON.parse(user.content).entregasPrevias, body.contexto);

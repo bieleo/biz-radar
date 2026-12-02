@@ -1,4 +1,6 @@
-# BizRadar
+# Biz Radar
+
+Repositorio del proyecto: **bieleo/biz-radar**, rama **main**. La Oficina de agentes se encuentra en `src/routes/_authed/oficina.jsx`, el motor local en `local-office.js` y los 13 perfiles en `.codex/agents/`. Para trabajar sobre una copia importada en otra herramienta, comprueba que contiene estos archivos. El encargo del piloto de citas está en [Piloto de citas con Google Calendar](docs/Piloto-citas-Google-Calendar.md).
 
 Para probar la versión independiente en tu ordenador, consulta [Modo local de prueba](LOCAL.md).
 

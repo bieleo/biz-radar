@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { formatDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/propuestas")({
-  head: () => ({ meta: [{ title: "Propuestas · Radar IA Barcelona" }] }),
+  head: () => ({ meta: [{ title: "Propuestas · Biz Radar" }] }),
   component: ProposalsPage,
 });
 

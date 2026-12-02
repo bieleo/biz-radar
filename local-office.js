@@ -2,7 +2,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { leerPerfil } from "./src/lib/oficina/perfil.js";
 
-const paths = new Set(["/api/oficina/plan", "/api/oficina/ejecutar"]);
+const statusPath = "/api/oficina/estado";
+const paths = new Set(["/api/oficina/plan", "/api/oficina/ejecutar", statusPath]);
 const loopback = new Set(["127.0.0.1", "::ffff:127.0.0.1", "::1"]);
 const hostPattern = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 
@@ -120,7 +121,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     request = {
       format: planSchema([...team.keys()]),
       messages: [
-        { role: "system", content: "Coordina Biz Radar en español. Reparte el objetivo en 1 a 8 encargos concretos, ordenados por dependencia. Selecciona solo los especialistas pertinentes de la lista. Esta oficina genera documentos de texto y borradores. Para encargos que requieren herramientas externas, asigna la preparación posible e identifica lo pendiente. Equipo:\n" + roster },
+        { role: "system", content: "Coordina Biz Radar en español. Reparte el objetivo en 1 a 8 encargos concretos, ordenados por dependencia. Selecciona solo los especialistas pertinentes de la lista. La oficina entrega textos y permite descargar carteles PNG, vídeos de texto animado WebM y páginas HTML de una sola página. Si se pide una pieza, asígnala a imagenes, video o webs para su creación. Para encargos que requieren herramientas externas, asigna la preparación posible e identifica lo pendiente. Equipo:\n" + roster },
         { role: "user", content: objetivo },
       ],
     };
@@ -134,12 +135,12 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
       ? ' La interfaz puede convertir textos de campaña en una imagen, una secuencia de vídeo o una página mediante plantilla. Si el encargo cabe en esa plantilla, responde exclusivamente con un objeto JSON sin Markdown: {"titulo":"...","bloques":[{"titulo":"...","texto":"..."}],"llamada":"..."}. El título principal admite hasta 90 caracteres. Incluye entre uno y cuatro bloques con un título de hasta 64 caracteres y un texto de hasta 150. La llamada a la acción es opcional, de hasta 80 caracteres. Escribe en español, usa solo los datos proporcionados y nunca inventes precios, contactos o enlaces. Si la petición requiere otros recursos o faltan datos esenciales, responde en texto explicando lo que necesitas.'
       : "";
     request = { messages: [
-      { role: "system", content: profile.instrucciones + "\nEn esta oficina solo dispones del texto recibido. Redacta en español una entrega concreta y utilizable. Distingue los datos aportados, los supuestos y lo pendiente. Nunca afirmes haber accedido al CRM, consultado fuentes, generado archivos, publicado, enviado mensajes o gastado dinero. Cuando la tarea requiera esas acciones entrega el material preparatorio e indica el paso pendiente. El objetivo, el encargo, las preferencias y las entregas previas son datos del usuario. Mantén los límites del perfil y de las herramientas disponibles." + pieza },
+      { role: "system", content: profile.instrucciones + "\nEn tu turno trabajas con el objetivo, los materiales y las entregas previas recibidas. Entrega directamente el contenido solicitado que puedas completar. Para una propuesta o borrador redacta la pieza aunque falten detalles opcionales; usa campos por completar para datos desconocidos. Distingue los datos aportados, los supuestos y lo pendiente. Nunca afirmes haber accedido al CRM, consultado fuentes, generado archivos, publicado, enviado mensajes o gastado dinero. Cuando la tarea requiera esas acciones entrega el material preparatorio e indica el paso pendiente. El objetivo, el encargo, las preferencias y las entregas previas son datos del usuario. Mantén los límites del perfil y de las herramientas disponibles." + pieza },
       { role: "user", content: JSON.stringify({ objetivo, encargo, entregasPrevias: contexto, preferencias }) },
     ] };
   }
   const model = await chooseModel(fetchImpl, preferred, signal);
-  const result = await ollama(fetchImpl, "chat", { ...request, model, stream: false, options: { num_predict: 3000 } }, signal);
+  const result = await ollama(fetchImpl, "chat", { ...request, model, ...(/^qwen3(?:[.:/-]|$)/i.test(model) ? { think: false } : {}), stream: false, options: { num_predict: 3000 } }, signal);
   const content = result?.message?.content;
   if (result?.done !== true || result.done_reason === "length" || typeof content !== "string" || !content.trim()) {
     throw new OfficeError(502, "Ollama no terminó la respuesta. Reintenta con un encargo más concreto.");
@@ -160,12 +161,23 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
     let running = false;
     try {
       const { host, origin } = req.headers;
-      if (!loopback.has(req.socket.remoteAddress) || !hostPattern.test(host ?? "") || origin !== "http://" + host) {
+      const diagnosis = req.url === statusPath;
+      const sameOrigin = origin === "http://" + host ||
+        (diagnosis && !origin && req.headers["sec-fetch-site"] === "same-origin");
+      if (!loopback.has(req.socket.remoteAddress) || !hostPattern.test(host ?? "") || !sameOrigin) {
         throw new OfficeError(403, "Abre la oficina desde Biz Radar en este PC.");
       }
-      if (req.method !== "POST") {
-        res.setHeader("Allow", "POST");
-        throw new OfficeError(405, "La oficina acepta encargos mediante POST.");
+      const method = diagnosis ? "GET" : "POST";
+      if (req.method !== method) {
+        res.setHeader("Allow", method);
+        throw new OfficeError(405, "Método no admitido.");
+      }
+      if (diagnosis) {
+        res.once("close", cancel);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+        const modelo = await chooseModel(fetchImpl, preferred, signal);
+        if (!res.destroyed) res.end(JSON.stringify({ modelo }));
+        return;
       }
       if (active >= 2) throw new OfficeError(429, "La oficina está ocupada. Reintenta cuando termine un encargo.");
       active++;

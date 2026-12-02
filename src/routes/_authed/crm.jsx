@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Loader2, Plus, Search, Sparkles, Star, Users } from "lucide-react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
-import { enrichCandidate } from "@/lib/server-fns";
+import { deleteCrmCandidate, enrichCandidate } from "@/lib/server-fns";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CrmList } from "@/components/crm/CrmList";
 import { ManualBusinessDialog } from "@/components/radar/ManualBusinessDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -15,7 +16,7 @@ import { STATUSES } from "@/lib/statuses";
 import { candidatesToCsv, downloadCsv } from "@/lib/csv";
 
 export const Route = createFileRoute("/_authed/crm")({
-  head: () => ({ meta: [{ title: "CRM · Radar IA Barcelona" }] }),
+  head: () => ({ meta: [{ title: "CRM · Biz Radar" }] }),
   component: CrmPage,
 });
 
@@ -25,6 +26,8 @@ function CrmPage() {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [search, setSearch] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
+  const [toDelete, setToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [enriching, setEnriching] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
 
@@ -80,6 +83,22 @@ function CrmPage() {
       await refresh();
     } catch (error) {
       toast.error("No se pudo cambiar el estado.");
+    }
+  };
+
+  const confirmDeletion = async () => {
+    if (!toDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteCrmCandidate({ data: { candidateId: toDelete.id } });
+      queryClient.setQueryData(["crm-candidates"], rows => rows?.filter(row => row.id !== toDelete.id));
+      setToDelete(null);
+      toast.success("Negocio eliminado del CRM.");
+    } catch {
+      toast.error("No se pudo completar la eliminación. Puedes volver a intentarlo.");
+    } finally {
+      await queryClient.invalidateQueries();
+      setDeleting(false);
     }
   };
 
@@ -186,11 +205,27 @@ function CrmPage() {
           <p className="text-xs text-muted-foreground">
             {items.length} negocios · {items.filter((item) => item.enriched).length} enriquecidos
           </p>
-          <CrmList items={items} enrichmentMap={enrichmentMap} onStatusChange={changeStatus} />
+          <CrmList items={items} enrichmentMap={enrichmentMap} onStatusChange={changeStatus} onDelete={setToDelete} deletingDisabled={enriching || deleting} />
         </>
       )}
 
       <ManualBusinessDialog open={manualOpen} onOpenChange={setManualOpen} onCreated={refresh} />
+      <AlertDialog open={Boolean(toDelete)} onOpenChange={open => { if (!open && !deleting) setToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar «{toDelete?.name}» del CRM?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminarán la ficha, sus actividades, análisis, propuestas y tareas asociadas. Esta acción es permanente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <Button variant="destructive" disabled={deleting} onClick={confirmDeletion}>
+              {deleting ? "Eliminando…" : "Eliminar negocio"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -10,6 +10,12 @@ import { computeOpportunity, SIGNAL_KEYS } from "@/lib/scoring";
 import { normalizeUrl } from "@/lib/format";
 import { BENEFITS, sectorByValue, sectorLabel } from "@/lib/sectors";
 import { LOCAL_MODE } from "@/lib/local/mode";
+import { removeCandidate } from "@/lib/remove-candidate";
+
+export const deleteCrmCandidate = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ candidateId: z.string().min(1).max(80) }))
+  .handler(({ data, context }) => removeCandidate(context.getBase44(), context.user, data.candidateId, LOCAL_MODE));
 
 function parseJson(value, fallback) {
   try {

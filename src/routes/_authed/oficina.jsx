@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import Sala from "@/components/oficina/Sala";
+import EstadoMotor from "@/components/oficina/EstadoMotor";
 import Encargos from "@/components/oficina/Encargos.jsx";
 import { LOCAL_MODE } from "@/lib/local/mode";
 import { leerPerfil } from "@/lib/oficina/perfil";
@@ -33,8 +34,10 @@ function Oficina() {
           Escribir al coordinador
         </button>
       </header>
-      <Sala agentes={agentes} seleccion={seleccion} onSeleccion={seleccionar} ocupados={ocupados} />
-      <Encargos agentes={agentes} onOcupados={actualizarOcupados} />
+      <EstadoMotor />
+      <Encargos agentes={agentes} onOcupados={actualizarOcupados}>
+        <Sala agentes={agentes} seleccion={seleccion} onSeleccion={seleccionar} ocupados={ocupados} />
+      </Encargos>
     </div>
   );
 }

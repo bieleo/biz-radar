@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { sectorLabel } from "@/lib/sectors";
 
 export const Route = createFileRoute("/_authed/")({
-  head: () => ({ meta: [{ title: "Panel · Radar IA Barcelona" }] }),
+  head: () => ({ meta: [{ title: "Panel · Biz Radar" }] }),
   component: DashboardPage,
 });
 
@@ -74,7 +74,7 @@ function DashboardPage() {
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#0EA5A5]">Radar IA Barcelona</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#0EA5A5]">Biz Radar</p>
           <h1 className="page-title mt-1">Panel</h1>
           <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
             Negocios de Barcelona que pueden necesitar IA, automatización o una web nueva.

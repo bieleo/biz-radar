@@ -23,6 +23,20 @@ function Show-Failure([string]$message) {
         [void][System.Windows.Forms.MessageBox]::Show($message,'BizRadar',[System.Windows.Forms.MessageBoxButtons]::OK,[System.Windows.Forms.MessageBoxIcon]::Error)
     } catch {}
 }
+function Start-LocalOllamaIfAvailable {
+    try {
+        $null = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2 -MaximumRedirection 0
+        return
+    } catch {}
+    $exe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return }
+    $previousHost = $env:OLLAMA_HOST
+    try {
+        $env:OLLAMA_HOST = '127.0.0.1:11434'
+        Start-Process -FilePath $exe -ArgumentList 'serve' -WindowStyle Hidden
+    } catch { Write-Warning 'Abre Ollama desde Inicio para usar la oficina.' }
+    finally { $env:OLLAMA_HOST = $previousHost }
+}
 if ($CheckStopped) {
     if (Test-Port) {
         Write-Host 'BizRadar u otro servidor utiliza el puerto 5173. Deten el servidor desde su ventana con Ctrl+C y vuelve a actualizar.' -ForegroundColor Yellow
@@ -105,6 +119,7 @@ $browser = $null
 try {
     try { $locked = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
     if (-not $locked) { exit 0 }
+    Start-LocalOllamaIfAvailable
     if (Test-BizRadar) {
         # A manually started server is not owned here; do not terminate it.
         Start-Process "$base/"

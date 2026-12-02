@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Globe, Phone, Star } from "lucide-react";
+import { ArrowUpRight, Globe, Phone, Star, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { STATUSES } from "@/lib/statuses";
 import { sectorLabel } from "@/lib/sectors";
 import { displayUrl, formatDate } from "@/lib/format";
 import { scoreTone } from "@/lib/scoring";
 
-export function CrmList({ items, enrichmentMap = {}, onStatusChange }) {
+export function CrmList({ items, enrichmentMap = {}, onStatusChange, onDelete, deletingDisabled }) {
   return (
     <div className="panel overflow-hidden">
       <div className="hidden grid-cols-[minmax(0,1fr)_140px_150px_80px_90px] gap-3 border-b border-border bg-muted/40 px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:grid">
@@ -92,6 +92,11 @@ export function CrmList({ items, enrichmentMap = {}, onStatusChange }) {
                 >
                   Abrir <ArrowUpRight className="h-3 w-3" />
                 </Link>
+                <button type="button" aria-label={`Eliminar ${candidate.name} del CRM`} title="Eliminar del CRM"
+                  disabled={deletingDisabled} onClick={() => onDelete(candidate)}
+                  className="rounded-md p-1.5 text-red-700 hover:bg-red-50 focus-visible:outline-ring disabled:opacity-50">
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
           );

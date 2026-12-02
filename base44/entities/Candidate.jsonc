@@ -22,6 +22,10 @@
       "type": "string",
       "description": "Web publicada en la fuente (puede estar vac\u00eda)"
     },
+    "email": {
+      "type": "string",
+      "description": "Email comercial publicado por la fuente"
+    },
     "phone": {
       "type": "string",
       "description": "Tel\u00e9fono comercial p\u00fablico si consta"

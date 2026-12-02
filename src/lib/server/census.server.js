@@ -3,6 +3,7 @@
 import { DISTRICTS } from "@/lib/districts";
 import { sectorByValue } from "@/lib/sectors";
 import { dedupeKey } from "@/lib/format";
+import { rankBusinesses } from "@/lib/search-priority";
 
 const RESOURCE_ID = "38babeec-5c47-43d3-84e7-b13a4b89004f";
 const SQL_ENDPOINT =
@@ -39,7 +40,7 @@ export async function searchCensus({ district, sector, limit }) {
 
   const sql = `SELECT "Nom_Local","Nom_Activitat","Nom_Grup_Activitat","Nom_Via","Num_Policia_Inicial","Lletra_Inicial","Nom_Districte","Nom_Barri","Latitud","Longitud","ID_Global","Data_Revisio","Direccio_Unica" FROM "${RESOURCE_ID}" WHERE ${conditions.join(
     " AND ",
-  )} LIMIT ${Math.min(200, Math.max(limit * 3, 40))}`;
+  )} LIMIT ${Math.min(2000, Math.max(limit * 3, 100))}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
@@ -69,7 +70,7 @@ export async function searchCensus({ district, sector, limit }) {
       .filter(Boolean)
       .join(" ")
       .trim();
-    const key = dedupeKey(record.Nom_Local, street);
+    const key = street ? dedupeKey(record.Nom_Local, street + ", Barcelona") : dedupeKey(record.Nom_Local, "") + "|" + lat.toFixed(5) + "," + lng.toFixed(5);
     if (seen.has(key)) continue;
     seen.add(key);
 
@@ -95,10 +96,11 @@ export async function searchCensus({ district, sector, limit }) {
     });
   }
 
-  items.sort((a, b) => b.confidence - a.confidence || a.name.localeCompare(b.name, "es"));
+  const ranked = rankBusinesses(items);
 
   return {
-    items: items.slice(0, limit),
+    items: ranked.slice(0, limit),
+    truncated: records.length >= Math.min(2000, Math.max(limit * 3, 100)) || items.length > limit,
     source: SOURCE_LABEL,
     source_url: "https://opendata-ajuntament.barcelona.cat/data/es/dataset/cens-locals-planta-baixa-act-economica",
     endpoint: "opendata-ajuntament.barcelona.cat",

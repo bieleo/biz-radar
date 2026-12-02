@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { Globe, MapPin, Phone, Plus, Check, ExternalLink } from "lucide-react";
+import { Globe, MapPin, Phone, Mail, Plus, Check, ExternalLink } from "lucide-react";
 import { linkedinSearch } from "@/lib/linkedin";
 import { Button } from "@/components/ui/button";
 import { displayUrl, formatDate, mapsUrl } from "@/lib/format";
 import { sectorLabel } from "@/lib/sectors";
+import { preliminary, publicEmail } from "@/lib/search-priority";
 
 export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, savingKey }) {
   return (
@@ -12,6 +13,8 @@ export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, sa
         const key = item.dedupe_key || item.external_id;
         const savedId = savedIds[key];
         const active = key === selectedKey;
+        const opportunity = preliminary(item);
+        const email = publicEmail(item.email);
         return (
           <li
             key={key}
@@ -29,10 +32,17 @@ export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, sa
                 </p>
               </div>
               <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                {item.confidence}% conf.
+                {item.confidence}% datos
               </span>
             </div>
 
+            <div className="mt-3 rounded-lg bg-slate-50 p-2.5">
+              <div className="flex items-center justify-between text-xs"><span className="font-semibold text-primary">Prioridad de revisión</span><strong className="text-teal-800">{opportunity.score}/100</strong></div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-teal-600" style={{width: opportunity.score + "%"}} /></div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">{opportunity.reason}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Reservas, chat y redes: sin comprobar.</p>
+              <a className="mt-1 inline-block text-xs text-[#0F766E] underline" href={"https://www.google.com/search?q="+encodeURIComponent([item.name,item.address,"Barcelona","web oficial"].filter(Boolean).join(" "))} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>Comprobar presencia en Google</a>
+            </div>
             <div className="mt-2.5 space-y-1 text-xs text-muted-foreground">
               {item.address && (
                 <p className="flex items-start gap-1.5">
@@ -53,6 +63,8 @@ export function ResultsList({ items, savedIds, selectedKey, onSelect, onSave, sa
                   </a>
                 </p>
               )}
+              {!item.website && <p>Web no registrada · verificar</p>}
+              <p className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0" /> {email ? <a href={"mailto:" + email} className="break-all text-[#0F766E] hover:underline" onClick={e=>e.stopPropagation()}>{email}</a> : <span>Email no publicado en las fuentes consultadas</span>}</p>
               {item.phone && (
                 <p className="flex items-center gap-1.5">
                   <Phone className="h-3.5 w-3.5 shrink-0" /> {item.phone}

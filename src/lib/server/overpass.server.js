@@ -1,6 +1,7 @@
 import { BARCELONA_BBOX, DISTRICTS, districtForPoint, districtByName } from "@/lib/districts";
 import { sectorByValue } from "@/lib/sectors";
 import { dedupeKey } from "@/lib/format";
+import { rankBusinesses, publicEmail } from "@/lib/search-priority";
 
 // Se lanzan todos a la vez y gana el primero que responde bien: los servidores
 // públicos de Overpass tienen colas muy variables.
@@ -21,11 +22,11 @@ function selectorFor([key, value]) {
   return value === "true" ? `["${key}"]` : `["${key}"="${value}"]`;
 }
 
-function buildQuery(sector, bbox) {
+function buildQuery(sector, bbox, limit) {
   const [s, w, n, e] = bbox;
   const box = `${s},${w},${n},${e}`;
   const parts = sector.osm.map((filter) => `  nwr${selectorFor(filter)}["name"](${box});`);
-  return `[out:json][timeout:25];\n(\n${parts.join("\n")}\n);\nout center 120;`;
+  return `[out:json][timeout:25];\n(\n${parts.join("\n")}\n);\nout center ${Math.min(3000, Math.max(240, limit * 5))};`;
 }
 
 async function runQuery(query) {
@@ -67,11 +68,12 @@ function cleanPhone(value) {
     .trim();
 }
 
-function confidenceOf(tags, website, phone, address) {
+function confidenceOf(tags, website, phone, address, email) {
   let score = 35;
   if (address) score += 20;
   if (website) score += 20;
   if (phone) score += 15;
+  if (email) score += 10;
   if (tags.opening_hours) score += 10;
   return Math.min(100, score);
 }
@@ -87,6 +89,7 @@ function normalizeElement(element, sectorValue, today) {
   const address = [street, tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(", ");
   const website = (tags.website || tags["contact:website"] || "").trim();
   const phone = cleanPhone(tags.phone || tags["contact:phone"]);
+  const email = publicEmail(tags["contact:email"]) || publicEmail(tags.email);
   const district = districtForPoint(lat, lng);
 
   return {
@@ -96,14 +99,15 @@ function normalizeElement(element, sectorValue, today) {
     address,
     website,
     phone,
+    email,
     lat,
     lng,
     source: "openstreetmap",
     source_label: SOURCE_LABEL,
     source_date: today,
-    confidence: confidenceOf(tags, website, phone, address),
+    confidence: confidenceOf(tags, website, phone, address, email),
     external_id: `${element.type}/${element.id}`,
-    dedupe_key: dedupeKey(name, address),
+    dedupe_key: address ? dedupeKey(name, address) : dedupeKey(name, "") + "|" + lat.toFixed(5) + "," + lng.toFixed(5),
     status: "nuevo",
     favorite: false,
   };
@@ -118,7 +122,7 @@ export async function searchOverpass({ district, sector, limit }) {
   const districtConfig = district === "todas" ? null : districtByName(district);
   const bbox = districtConfig ? districtConfig.bbox : BARCELONA_BBOX;
   const today = new Date().toISOString().slice(0, 10);
-  const query = buildQuery(sectorConfig, bbox);
+  const query = buildQuery(sectorConfig, bbox, limit);
   const { elements, endpoint } = await runQuery(query);
 
   const seen = new Set();
@@ -133,10 +137,11 @@ export async function searchOverpass({ district, sector, limit }) {
     items.push(item);
   }
 
-  items.sort((a, b) => b.confidence - a.confidence || a.name.localeCompare(b.name, "es"));
+  const ranked = rankBusinesses(items);
 
   return {
-    items: items.slice(0, limit),
+    items: ranked.slice(0, limit),
+    truncated: elements.length >= Math.min(3000, Math.max(240, limit * 5)) || items.length > limit,
     source: SOURCE_LABEL,
     source_url: "https://www.openstreetmap.org/copyright",
     endpoint: new URL(endpoint).host,

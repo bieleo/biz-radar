@@ -1,5 +1,6 @@
 import { Mail, Phone, MessageCircle, Globe, MapPin, CalendarCheck, Instagram, Linkedin } from "lucide-react";
 import { parseJson } from "@/lib/parse";
+import { publicEmail } from "@/lib/search-priority";
 import { displayUrl } from "@/lib/format";
 
 function Row({ icon: Icon, label, value, href, provenance }) {
@@ -36,6 +37,7 @@ function Row({ icon: Icon, label, value, href, provenance }) {
 export function ContactsCard({ candidate, enrichment }) {
   const provenance = parseJson(enrichment?.provenance, {});
   const phone = enrichment?.phone || candidate.phone;
+  const email = publicEmail(enrichment?.email) || publicEmail(candidate.email);
 
   return (
     <section className="panel p-5">
@@ -44,7 +46,7 @@ export function ContactsCard({ candidate, enrichment }) {
         Solo datos publicados. Cada dato indica de dónde sale y con qué confianza.
       </p>
       <div className="mt-2">
-        <Row icon={Mail} label="Email" value={enrichment?.email} href={enrichment?.email ? `mailto:${enrichment.email}` : null} provenance={provenance.email} />
+        <Row icon={Mail} label="Email" value={email} href={email ? `mailto:${email}` : null} provenance={provenance.email || (email && email === candidate.email ? {source:candidate.source_label || "Fuente original",confidence:candidate.confidence} : null)} />
         <Row icon={Phone} label="Teléfono" value={phone} href={phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : null} provenance={provenance.phone || provenance.phone_source} />
         <Row
           icon={MessageCircle}

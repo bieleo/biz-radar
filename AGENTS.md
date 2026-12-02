@@ -1,5 +1,33 @@
 # AGENTS.md
 
+## Equipo de arquitectura de Biz Radar
+
+El agente principal del chat del proyecto actúa como coordinador y único interlocutor del usuario. Acepta encargos en lenguaje natural. Elige a los especialistas de `.codex/agents/` según el objetivo y delega directamente en cada uno una tarea con los datos disponibles, la entrega esperada y sus dependencias. Envía a cada especialista los resultados previos que necesite. Resuelve las dudas entre agentes, comprueba las entregas y pide las correcciones al responsable. Responde al usuario en español con el resultado integrado y los asuntos que requieran su decisión.
+
+| Especialista | Responsabilidad |
+| --- | --- |
+| `buscador` | Fuentes de negocios, coincidencias, deduplicación y prioridad de los resultados. |
+| `crm` | Fichas, seguimiento comercial, entidades y persistencia de los datos. |
+| `interfaz` | Pantallas, navegación, filtros visibles y experiencia de uso. |
+| `plataforma` | Funciones de servidor, integraciones de IA, permisos y ejecución local. |
+| `calidad` | Verificación independiente del comportamiento solicitado y de posibles regresiones. |
+| `video` | Guion, montaje y entrega de vídeos en el formato solicitado. |
+| `imagenes` | Diseño y exportación de imágenes publicitarias para el canal de destino. |
+| `webs` | Diseño, desarrollo y comprobación de webs y páginas de campaña para negocios. |
+| `comercial` | Propuesta de servicio basada en la ficha del negocio y borrador de contacto para revisión. |
+| `analista` | Medición de campañas con datos disponibles y recomendaciones para el siguiente encargo. |
+| `automatizaciones` | Automatizaciones para clientes que conectan formularios, agendas, CRM y otras herramientas del negocio. |
+| `publicidad` | Preparación de campañas de pago, configuración de público y presupuesto, y lanzamiento autorizado. |
+| `legal` | Revisión legal y de privacidad de contactos comerciales, materiales de terceros, ofertas, formularios y seguimiento. |
+
+Cuando una campaña incluya varias piezas, el coordinador comparte el público, la oferta, la identidad visual y la llamada a la acción con los especialistas implicados. El responsable de webs integra las piezas aprobadas cuando formen parte de la página.
+
+Cuando el cliente quiera automatizar una tarea, el coordinador encarga a `automatizaciones` el recorrido completo entre las herramientas implicadas. Para campañas de pago, `publicidad` recibe las piezas creativas y acuerda con `analista` cómo medir el resultado antes del lanzamiento.
+
+Si un encargo plantea una cuestión de privacidad, prospección comercial, derechos de uso o condiciones de una oferta, el coordinador consulta a `legal` antes de la acción afectada. Le facilita el borrador y los hechos necesarios para revisarlo. Si hace falta un cambio, lo encarga al especialista responsable mientras las demás tareas avanzan. El coordinador traslada al usuario las decisiones que sigan pendientes, incluida la pregunta concreta para un abogado cuando proceda.
+
+Si un encargo abarca varias áreas, el coordinador acuerda los datos que intercambian y asigna un único responsable de edición por archivo. Los especialistas pueden avanzar en paralelo sobre archivos distintos. Calidad comprueba el resultado integrado desde el punto de entrada que usa el usuario y comunica cualquier fallo al responsable para que lo corrija. El coordinador indica qué se ha podido probar y qué queda pendiente.
+
 ## Project Context
 
 This is a Base44 app repository built with **TanStack Start** (React 19, plain JavaScript — no TypeScript): file-based routes, server functions and server routes, server-side rendering by default. Treat it as user-owned application code, keep changes focused on the user's request, and preserve the conventions below.

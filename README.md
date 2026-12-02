@@ -1,3 +1,7 @@
+# BizRadar
+
+Para probar la versión independiente en tu ordenador, consulta [Modo local de prueba](LOCAL.md).
+
 # Base44 App — TanStack Start
 
 A full-stack Base44 app: [TanStack Start](https://tanstack.com/start) (React 19, plain JavaScript) with file-based routes, server functions and server routes, server-rendered and hosted by Base44.

@@ -1,0 +1,15 @@
+{
+  "name": "bizradar-local",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "main": "src/server.js",
+  "kv_namespaces": [
+    {
+      "binding": "BIZRADAR_LOCAL",
+      "id": "11111111111111111111111111111111",
+      "remote": false
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { officeMiddleware } from "./local-office.js";
 
 // Never build or publish the personal mode. It has no multi-user authentication.
 export default defineConfig(({ command, mode }) => {
@@ -11,6 +12,9 @@ export default defineConfig(({ command, mode }) => {
     server: { host: "127.0.0.1", port: 5173, strictPort: true, cors: false },
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     plugins: [
+      { name: "bizradar-oficina-local", configureServer(server) {
+        server.middlewares.use(officeMiddleware({ root: server.config.root }));
+      } },
       { name: "bizradar-local-health", configureServer(server) {
         server.middlewares.use((req, res, next) => {
           if (req.method !== "GET" || req.url !== "/__bizradar_health") return next();

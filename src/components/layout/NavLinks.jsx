@@ -6,6 +6,7 @@ import { LOCAL_MODE } from "@/lib/local/mode";
 const items = [
   { to: "/", label: "Panel", icon: LayoutDashboard },
   { to: "/radar", label: "Radar", icon: Radar },
+  ...(LOCAL_MODE ? [{ to: "/oficina", label: "Oficina de agentes", icon: Users }] : []),
   { to: "/crm", label: "CRM", icon: KanbanSquare },
   { to: "/propuestas", label: "Propuestas", icon: FileText },
 ];

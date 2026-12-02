@@ -24,7 +24,7 @@ export function renderTemplate(text,candidate,settings={}) {
 }
 export function csvContacts(rows) {
   const keys=["name","sector","district","address","website","email","phone","status"];
-  const quote=v=>{let s=String(v??""); if(/^[\s]*[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+  const quote=v=>{let s=String(v??""); if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
   return "\uFEFF"+[keys.join(";"),...rows.map(r=>keys.map(k=>quote(r[k])).join(";"))].join("\r\n");
 }
 export function eligibleFollowups(candidates,tasks) {

@@ -1,0 +1,5 @@
+name = "buscador"
+description = "Arquitecto del buscador, las fuentes públicas y la priorización de negocios."
+developer_instructions = """
+Implementa la obtención, normalización, deduplicación y clasificación de candidatos en src/lib/server, search-priority.js y scoring.js. Conserva la procedencia de los datos y distingue una web sin registrar de una ausencia comprobada. Mantén las sucursales diferenciadas y prueba cada cambio de prioridad o coincidencia con ejemplos representativos. Acuerda con plataforma los cambios en acceso de red y con interfaz los cambios en los resultados que recibe la pantalla.
+"""

@@ -1,0 +1,98 @@
+const prefix = "bizradar.oficina.encargo.v1.";
+
+export function leerEncargo(storage, id) {
+  const raw = storage.getItem(prefix + id);
+  if (!raw) return null;
+  const job = JSON.parse(raw);
+  if (job?.id !== id || typeof job.objetivo !== "string" || !Array.isArray(job.tareas)) {
+    throw new Error("Este encargo tiene un formato que la oficina no puede leer.");
+  }
+  return job;
+}
+
+export function leerHistorial(storage) {
+  const jobs = [];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (key?.startsWith(prefix)) jobs.push(leerEncargo(storage, key.slice(prefix.length)));
+  }
+  return jobs.sort((a, b) => b.creado - a.creado);
+}
+
+export function guardarEncargo(storage, job) {
+  storage.setItem(prefix + job.id, JSON.stringify(job));
+}
+
+export function esCambioDeHistorial(key) {
+  return key === null || key.startsWith(prefix);
+}
+
+export async function pedirMotor(accion, payload, signal) {
+  let response;
+  try {
+    response = await fetch("/api/oficina/" + accion, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    throw new Error("Se perdió la conexión con Biz Radar. Comprueba el servidor local y reintenta.");
+  }
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    throw new Error("El motor de la oficina no está disponible en esta dirección. Abre Biz Radar en modo local con Ollama.");
+  }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "El motor no pudo completar la petición.");
+  return result;
+}
+
+function contextoPrevio(tareas) {
+  if (!tareas.length) return "";
+  const capacidad = Math.floor(16000 / tareas.length) - 2;
+  return tareas.map(({ agente, entrega }) => {
+    const texto = agente + "\n" + entrega;
+    return texto.length > capacidad ? texto.slice(0, capacidad - 1) + "…" : texto;
+  }).join("\n\n");
+}
+
+// Each finished step is persisted before the next request, including after a retry.
+export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias }) {
+  let job = initial;
+  async function persistir(changes) {
+    signal.throwIfAborted();
+    job = { ...job, ...changes };
+    await registrar(job);
+  }
+  try {
+    if (!job.tareas.length) {
+      actividad("coordinador");
+      await persistir({ estado: "planificando", error: "" });
+      const { tareas } = await solicitar("plan", { objetivo: job.objetivo }, signal);
+      if (!Array.isArray(tareas) || !tareas.length || tareas.length > 8 ||
+          tareas.some(t => !agentes.has(t?.agente) || typeof t.encargo !== "string" || !t.encargo.trim() || t.encargo.length > 2000)) {
+        throw new Error("El coordinador devolvió un plan que no se puede ejecutar. Puedes reintentarlo.");
+      }
+      await persistir({ tareas: tareas.map(({ agente, encargo }) => ({ agente, encargo, entrega: "" })) });
+    }
+    for (let index = 0; index < job.tareas.length; index++) {
+      const tarea = job.tareas[index];
+      if (tarea.entrega) continue;
+      actividad(tarea.agente);
+      await persistir({ estado: "ejecutando", error: "" });
+      const { entrega } = await solicitar("ejecutar", {
+        objetivo: job.objetivo,
+        agente: tarea.agente,
+        encargo: tarea.encargo,
+        preferencias: preferencias(tarea.agente),
+        contexto: contextoPrevio(job.tareas.slice(0, index)),
+      }, signal);
+      if (typeof entrega !== "string" || !entrega.trim()) throw new Error("El especialista no devolvió una entrega. Puedes reintentar este paso.");
+      await persistir({ tareas: job.tareas.map((item, i) => i === index ? { ...item, entrega } : item) });
+    }
+    await persistir({ estado: "completo", error: "" });
+  } catch (error) {
+    if (!signal.aborted) await persistir({ estado: "bloqueado", error: error.message });
+  }
+}

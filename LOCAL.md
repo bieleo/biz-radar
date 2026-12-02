@@ -17,4 +17,10 @@ Para actualizar, detén primero el servidor, ejecuta git pull en la rama corresp
 
 ## Pruebas y límites
 
+### Oficina de agentes
+
+En el menú local, abre **Oficina de agentes**. Selecciona un puesto para consultar su ficha o ajustar el objetivo, los límites y un ejemplo. Usa **Escribir al coordinador** para enviar un encargo. El coordinador utiliza Ollama en este PC (puerto 11434) y elige un modelo de chat instalado localmente. Puedes fijar el modelo antes de arrancar con `$env:BIZRADAR_OLLAMA_MODEL = 'qwen3:8b'` si lo tienes instalado.
+
+Mantén la oficina abierta durante la ejecución. El historial y las preferencias se guardan en este navegador. Tras cerrar o recargar, abre el encargo y continúa desde el primer paso pendiente. El coordinador distribuye el trabajo y cada especialista recibe las entregas previas. En las tareas creativas compatibles puedes descargar un cartel PNG, un vídeo de texto animado sin audio o una página HTML. El acceso a cuentas de clientes, la consulta de fuentes externas y la publicación de campañas quedan fuera de este motor local.
+
 `npm.cmd run test:local` comprueba el adaptador de datos con un KV simulado, sin instalar librerías externas. Antes de fusionar, verificar instalación, inicio, búsqueda, guardado, recarga/reinicio, CRM, propuestas y auditoría manual en un navegador. El despliegue online necesita autenticación y almacenamiento aislado; no se puede usar el modo local como servidor público.

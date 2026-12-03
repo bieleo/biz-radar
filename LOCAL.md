@@ -88,6 +88,14 @@ La memoria se guarda en el navegador de Biz Radar. No reentrena el modelo de Oll
 
 Al crear un encargo, escribe un tema en **Tema público para buscar si falla Ollama**. También puedes usar una línea como `Busca en internet: gestión de citas para peluquerías` o indicar el tema en un encargo pendiente antes de continuar. Si el motor no responde o un especialista deja un bloqueo, la Oficina intenta una búsqueda de solo lectura y guarda hasta cinco enlaces. Las fuentes no completan el encargo: quedan separadas y pasan como referencias, no como hechos verificados, cuando lo reanudas.
 
-Sin instalar nada más consulta la [API de Wikipedia en español](https://www.mediawiki.org/wiki/API:Search). Para buscar en la web general, puedes configurar tu propia instancia de [SearXNG](https://docs.searxng.org/dev/search_api.html), en el mismo PC y con el formato de respuesta `json` habilitado. Configura `BIZRADAR_SEARXNG_PORT=8080` en `.env.biz-local.local` (ajusta el puerto al de tu instancia) y reinicia Biz Radar. No usa instancias públicas ni necesita una cuenta de IA adicional. Si el buscador local no responde, intenta Wikipedia.
+Sin instalar nada más consulta la [API de Wikipedia en español](https://www.mediawiki.org/wiki/API:Search). Para buscar en la web general con [SearXNG](https://docs.searxng.org/dev/search_api.html):
+
+1. Abre [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) en el mismo PC, con contenedores Linux y Docker Engine 28 o posterior.
+2. En la carpeta de Biz Radar, haz doble clic en **Activar-Buscador.cmd**. También puedes ejecutar `npm.cmd run buscador:activar` en PowerShell. El primer arranque descarga la imagen oficial de SearXNG; no contrata servicios ni instala Docker.
+3. Cuando veas «SearXNG conectado», cierra y vuelve a abrir Biz Radar. La Oficina intentará SearXNG antes que Wikipedia. El buscador queda disponible solo en este PC, en `127.0.0.1:8878`. No lo expongas a internet.
+
+Para ver su estado usa `npm.cmd run buscador:estado`. Para pararlo, `npm.cmd run buscador:parar` y reinicia Biz Radar; no se borran los ajustes. Si usas tu propia instancia local, `BIZRADAR_SEARXNG_PORT` en `.env.biz-local.local` prevalece sobre la instalación guiada. Si el buscador local no responde o no encuentra fuentes válidas, la Oficina intenta Wikipedia.
 
 Escribe únicamente un tema que quieras enviar al proveedor de búsqueda. No pegues datos de clientes, contraseñas, contactos ni enlaces internos. Biz Radar no envía automáticamente el encargo completo, el CRM, el cuaderno ni las entregas. No abre enlaces encontrados, no inicia sesión y no envía mensajes.
+
+En **Oficina → Estado de las fuentes → Comprobar fuentes** puedes verificar, por separado, Wikipedia, el servidor de referencia de OpenStreetMap, el censo municipal y SearXNG. El diagnóstico no lee el CRM ni usa datos de tus encargos.

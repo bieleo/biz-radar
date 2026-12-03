@@ -1,3 +1,4 @@
+import { createImageEngine, ImageEngineError } from "./local-image-engine.js";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { buscarFuentesPublicas, revisarFuentes } from "./local-public-search.js";
@@ -12,12 +13,13 @@ import { buscarCaso, maxRespuesta } from "./src/lib/oficina/atencion-demo.js";
 
 import { maxContextoMemoria } from "./src/lib/oficina/memoria-equipo.js";
 
+const imagenesWebPath = "/api/oficina/imagenes-web";
 const statusPath = "/api/oficina/estado";
 const atencionPath = "/api/oficina/atencion-demo";
 const webPath = "/api/oficina/editor-web";
 const estadoFuentesPath = "/api/oficina/estado-fuentes";
 const fuentesPath = "/api/oficina/fuentes-publicas";
-const paths = new Set([estadoFuentesPath, fuentesPath, "/api/oficina/plan", "/api/oficina/ejecutar", statusPath, webPath, atencionPath]);
+const paths = new Set([imagenesWebPath, estadoFuentesPath, fuentesPath, "/api/oficina/plan", "/api/oficina/ejecutar", statusPath, webPath, atencionPath]);
 const loopback = new Set(["127.0.0.1", "::ffff:127.0.0.1", "::1"]);
 const hostPattern = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 
@@ -308,7 +310,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
   return content;
 }
 
-export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.env.BIZRADAR_OLLAMA_MODEL, searxPort = process.env.BIZRADAR_SEARXNG_PORT }) {
+export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.env.BIZRADAR_OLLAMA_MODEL, searxPort = process.env.BIZRADAR_SEARXNG_PORT, imageCheckpoint = process.env.BIZ_RADAR_IMAGE_CHECKPOINT, imageEngine = createImageEngine({ checkpoint: imageCheckpoint }) }) {
   let active = 0;
   return async (req, res, next) => {
     if (!paths.has(req.url)) return next();
@@ -319,7 +321,7 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
     let running = false;
     try {
       const { host, origin } = req.headers;
-      const diagnosis = req.url === statusPath || req.url === estadoFuentesPath;
+      const diagnosis = req.url === statusPath || req.url === estadoFuentesPath || (req.url === imagenesWebPath && req.method === "GET");
       const sameOrigin = origin === "http://" + host ||
         (diagnosis && !origin && req.headers["sec-fetch-site"] === "same-origin");
       if (!loopback.has(req.socket.remoteAddress) || !hostPattern.test(host ?? "") || !sameOrigin) {
@@ -329,6 +331,28 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
       if (req.method !== method) {
         res.setHeader("Allow", method);
         throw new OfficeError(405, "Método no admitido.");
+      }
+      if (req.url === imagenesWebPath) {
+        res.once("close", cancel);
+        if (diagnosis) {
+          const status = await imageEngine.status({ signal: controller.signal });
+          if (!res.destroyed) res.end(JSON.stringify(status));
+        } else {
+          const body = await readBody(req);
+          if (!["portada", "galeria"].includes(body.formato)) throw new OfficeError(400, "Elige portada o galería.");
+          const descripcion = field(body.descripcion, 900, "la descripción de la imagen");
+          const escena = body.formato === "portada"
+            ? "Wide editorial hero photography, one inviting place, strong focal point, landscape composition."
+            : "Editorial detail photography, close-up of a representative service or product, different framing from the main cover.";
+          const prompt = escena + " Create a realistic commercial illustration for the type of business described below. Fictional setting and people only; do not claim this is the actual business. No logos, lettering or watermarks. Business context: " + descripcion;
+          const png = await imageEngine.generate({ prompt, formato: body.formato, signal: controller.signal });
+          if (!res.destroyed) {
+            res.setHeader("Content-Type", "image/png");
+            res.setHeader("X-Content-Type-Options", "nosniff");
+            res.end(png);
+          }
+        }
+        return;
       }
       if (req.url === statusPath) {
         res.once("close", cancel);
@@ -369,8 +393,8 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
       if (!res.destroyed) res.end(JSON.stringify(output));
     } catch (error) {
       if (!res.destroyed) {
-        res.statusCode = error instanceof OfficeError ? error.status : 500;
-        res.end(JSON.stringify({ error: error instanceof OfficeError ? error.message : "No se pudo cargar la configuración de la oficina." }));
+        res.statusCode = error instanceof ImageEngineError ? error.statusCode : error instanceof OfficeError ? error.status : 500;
+        res.end(JSON.stringify({ error: error instanceof OfficeError || error instanceof ImageEngineError ? error.message : "No se pudo cargar la configuración de la oficina." }));
       }
     } finally {
       res.off("close", cancel);
@@ -378,4 +402,5 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
     }
   };
 }
+
 

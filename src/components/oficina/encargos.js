@@ -1,3 +1,4 @@
+import { consultaPublicaValida, consultaSolicitada, fuentesValidas, resumirFuentes } from "../../lib/oficina/consulta-publica.js";
 import { leerPieza } from "./piezas.js";
 import { borradorWebLocal } from "../../lib/oficina/alternativas-locales.js";
 
@@ -95,6 +96,9 @@ function sugerir(error) {
 export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias, memoria = "" }) {
   let job = initial;
   const datoAdicional = initial.datoAdicional || "";
+  const consulta = initial.consultaPublica === undefined ? consultaSolicitada(initial.objetivo) : consultaPublicaValida(initial.consultaPublica);
+  const investigacionValida = job.investigacion?.consulta === consulta ? job.investigacion : null;
+  const contextoPublico = resumirFuentes(investigacionValida?.fuentes);
   async function persistir(changes) {
     signal.throwIfAborted();
     const next = { ...job, ...changes };
@@ -104,17 +108,36 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
   async function detener(error, motorDetenido) {
     const borrador = !job.borradorLocal && motorDetenido && !job.tareas.some(t => t.agente === "webs" && leerPieza(t.entrega))
       ? borradorWebLocal(job.objetivo) : null;
+    const buscar = motorDetenido && consulta && !contextoPublico;
     await persistir({
-      estado: "bloqueado", pasoActivo: null, error,
+      estado: "bloqueado", pasoActivo: null, error, buscandoFuentes: Boolean(buscar),
       ...(borrador && { borradorLocal: borrador }),
+      ...(job.investigacion && !investigacionValida && { investigacion: null }),
+      ...(buscar && { errorBusqueda: "" }),
     });
+    if (!buscar) return;
+    let investigacion;
+    let errorBusqueda = "";
+    try {
+      // Only the approved topic is sent, never the task, notebook, deliveries or CRM.
+      const resultado = await solicitar("fuentes-publicas", { consulta }, signal);
+      if (!["Wikipedia", "SearXNG"].includes(resultado?.proveedor) || !Array.isArray(resultado?.fuentes)) {
+        throw new Error("La búsqueda pública no devolvió resultados utilizables.");
+      }
+      investigacion = { consulta, proveedor: resultado.proveedor, fuentes: fuentesValidas(resultado.fuentes),
+        aviso: typeof resultado.aviso === "string" ? resultado.aviso.slice(0, 250) : "" };
+    } catch (e) {
+      if (signal.aborted) return;
+      errorBusqueda = e?.message || "No se pudo consultar la fuente pública.";
+    }
+    await persistir({ buscandoFuentes: false, investigacion: investigacion ?? null, errorBusqueda });
   }
   if (!job.tareas.length) {
     actividad("coordinador");
     await persistir({ estado: "planificando", pasoActivo: null, error: "" });
     let plan;
     try {
-      const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(datoAdicional && { datoAdicional }), ...(memoria && { memoria }) }, signal);
+      const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(datoAdicional && { datoAdicional }), ...(contextoPublico && { fuentesPublicas: contextoPublico }), ...(memoria && { memoria }) }, signal);
       if (!Array.isArray(tareas) || !tareas.length || tareas.length > 8 ||
           tareas.some((t, i) => !agentes.has(t?.agente) || typeof t.encargo !== "string" ||
             !t.encargo.trim() || t.encargo.length > 2000 || !dependenciasValidas(t, i))) {
@@ -148,6 +171,7 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
         objetivo: job.objetivo, agente: tarea.agente, encargo: tarea.encargo,
         preferencias: preferencias(tarea.agente),
         contexto: contextoPrevio(job.tareas.slice(0, index).filter(t => t.entrega)),
+        ...(contextoPublico && { fuentesPublicas: contextoPublico }),
         ...(tarea.parcial && { borradorPrevio: tarea.parcial.slice(0, 2500) }),
         ...(tarea.problema && { incidenciaPrevia: tarea.problema.slice(0, 600) }),
         ...(datoAdicional && { datoAdicional }),
@@ -174,7 +198,7 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
   if (signal.aborted) return;
   const pendientes = job.tareas.filter(t => !t.entrega);
   if (!pendientes.length) {
-    await persistir({ estado: "completo", pasoActivo: null, error: "" });
+    await persistir({ estado: "completo", pasoActivo: null, buscandoFuentes: false, error: "", ...(job.investigacion && !investigacionValida && { investigacion: null, errorBusqueda: "" }) });
   } else {
     await detener("", motorDetenido);
   }

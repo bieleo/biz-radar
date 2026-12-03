@@ -82,3 +82,12 @@ Dentro de un encargo, el Coordinador asigna los pasos y cada especialista recibe
 En **Memoria que usará este encargo**, elige el cuaderno general o el cuaderno de un negocio. El valor inicial es **Sin memoria**. Solo se leen notas del cuaderno elegido, hasta cinco por ejecución o reanudación, priorizando coincidencias con el objetivo. Otros cuadernos no se mezclan. Las notas no se mandan a herramientas que no forman parte del encargo, ni son accesibles desde la demo de WhatsApp, el generador de webs o el panel de entregas rápidas.
 
 La memoria se guarda en el navegador de Biz Radar. No reentrena el modelo de Ollama. Corrige o quita notas para que la próxima ejecución use su estado nuevo. Los resultados ya guardados no se reescriben. No guardes contraseñas, teléfonos de clientes ni historiales de conversaciones; en el cuaderno general usa aprendizajes sin datos de ningún negocio.
+
+
+### Fuentes públicas de respaldo sin Ollama
+
+Al crear un encargo, escribe un tema en **Tema público para buscar si falla Ollama**. También puedes usar una línea como `Busca en internet: gestión de citas para peluquerías` o indicar el tema en un encargo pendiente antes de continuar. Si el motor no responde o un especialista deja un bloqueo, la Oficina intenta una búsqueda de solo lectura y guarda hasta cinco enlaces. Las fuentes no completan el encargo: quedan separadas y pasan como referencias, no como hechos verificados, cuando lo reanudas.
+
+Sin instalar nada más consulta la [API de Wikipedia en español](https://www.mediawiki.org/wiki/API:Search). Para buscar en la web general, puedes configurar tu propia instancia de [SearXNG](https://docs.searxng.org/dev/search_api.html), en el mismo PC y con el formato de respuesta `json` habilitado. Configura `BIZRADAR_SEARXNG_PORT=8080` en `.env.biz-local.local` (ajusta el puerto al de tu instancia) y reinicia Biz Radar. No usa instancias públicas ni necesita una cuenta de IA adicional. Si el buscador local no responde, intenta Wikipedia.
+
+Escribe únicamente un tema que quieras enviar al proveedor de búsqueda. No pegues datos de clientes, contraseñas, contactos ni enlaces internos. Biz Radar no envía automáticamente el encargo completo, el CRM, el cuaderno ni las entregas. No abre enlaces encontrados, no inicia sesión y no envía mensajes.

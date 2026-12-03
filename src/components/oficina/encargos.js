@@ -1,3 +1,4 @@
+import { quiereImagenesWeb } from "../../lib/oficina/imagenes-web.js";
 import { consultaPublicaValida, consultaSolicitada, fuentesValidas, resumirFuentes } from "../../lib/oficina/consulta-publica.js";
 import { leerPieza } from "./piezas.js";
 import { borradorWebLocal } from "../../lib/oficina/alternativas-locales.js";
@@ -93,7 +94,7 @@ function sugerir(error) {
 }
 
 // Save each result in isolation; a failure never discards earlier deliveries.
-export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias, memoria = "" }) {
+export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias, memoria = "", prepararImagenes }) {
   let job = initial;
   const datoAdicional = initial.datoAdicional || "";
   const consulta = initial.consultaPublica === undefined ? consultaSolicitada(initial.objetivo) : consultaPublicaValida(initial.consultaPublica);
@@ -131,6 +132,26 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
       errorBusqueda = e?.message || "No se pudo consultar la fuente pública.";
     }
     await persistir({ buscandoFuentes: false, investigacion: investigacion ?? null, errorBusqueda });
+  }
+  if (prepararImagenes && !job.tareas.some(t => t.agente === "webs" && t.entrega) &&
+      !job.imagenesWeb?.visual?.portada && !job.imagenesWeb?.visual?.galeria?.length &&
+      quiereImagenesWeb(job.objetivo)) {
+    actividad("imagenes");
+    await persistir({ estado: job.tareas.length ? "ejecutando" : "planificando", pasoActivo: null, generandoImagenes: true });
+    let imagenesWeb;
+    try {
+      imagenesWeb = await prepararImagenes(job.objetivo, signal);
+    } catch (e) {
+      if (signal.aborted) return;
+      imagenesWeb = { aviso: e.message || "No se pudo preparar la fase de imágenes." };
+    }
+    if (signal.aborted) return;
+    try {
+      await persistir({ imagenesWeb, generandoImagenes: false });
+    } catch (e) {
+      if (e.name !== "QuotaExceededError") throw e;
+      await persistir({ imagenesWeb: { aviso: "No queda espacio para guardar las imágenes en el navegador." }, generandoImagenes: false });
+    }
   }
   if (!job.tareas.length) {
     actividad("coordinador");
@@ -203,3 +224,4 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
     await detener("", motorDetenido);
   }
 }
+

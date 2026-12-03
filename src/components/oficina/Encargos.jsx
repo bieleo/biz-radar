@@ -1,3 +1,4 @@
+import { aplicarImagenesWeb, describirVisualWeb, prepararImagenesWeb } from "../../lib/oficina/imagenes-web.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpRight, CheckCircle2, Loader2, RotateCw, Send } from "lucide-react";
 import { dependenciasPendientes, ejecutarEncargo, esCambioDeHistorial, guardarEncargo, leerEncargo, leerHistorial, pedirMotor } from "./encargos.js";
@@ -76,7 +77,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
     if (j.estado !== "ejecutando" && j.estado !== "planificando") return [];
     if (j.id !== activo && !bloqueos.includes("bizradar-oficina-" + j.id)) return [];
     const pendiente = Number.isInteger(j.pasoActivo) ? j.tareas[j.pasoActivo] : j.tareas.find(t => !t.entrega);
-    const agente = j.id === activo ? ocupado : j.estado === "planificando" ? "coordinador" : pendiente?.agente;
+    const agente = j.id === activo ? ocupado : j.generandoImagenes ? "imagenes" : j.estado === "planificando" ? "coordinador" : pendiente?.agente;
     return agente ? [{ id: j.id, agente, tarea: agente === "coordinador" ? j.objetivo : pendiente?.encargo ?? j.objetivo }] : [];
   }), [historial, activo, ocupado, bloqueos]);
   useEffect(() => {
@@ -163,7 +164,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
         await ejecutarEncargo(encargo, {
           memoria:notas,
           agentes: new Set(agentes.map(({ id }) => id)), signal: controller.signal,
-          actividad: setOcupado, solicitar, preferencias: leerPreferencias,
+          actividad: setOcupado, solicitar, prepararImagenes: prepararImagenesWeb, preferencias: leerPreferencias,
           registrar: item => {
             guardarEncargo(storage, item);
             setHistorial(actual => [item, ...actual.filter(v => v.id !== item.id)].sort((a, b) => b.creado - a.creado));
@@ -291,11 +292,14 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
         <p><strong>No se pudo repartir el encargo.</strong> {job.error}</p>
         {entregadas > 0 && <p className="mt-1">Las entregas anteriores siguen guardadas. No se repetirán al continuar.</p>}
       </div>}
+      {((job.generandoImagenes && ejecutando) || describirVisualWeb(job.imagenesWeb)) && <p className="my-2 text-sm" role="status">
+        {job.generandoImagenes && ejecutando ? "Imágenes está preparando la portada y la galería antes de pasar a Webs…" : describirVisualWeb(job.imagenesWeb)}
+      </p>}
       {job.borradorLocal && job.estado !== "completo" && <section className="my-3 rounded-xl border border-border p-3 text-sm" aria-label="Alternativa local">
         <h3 className="font-semibold">Web preparada sin Ollama</h3>
         <p>Se guardó un borrador editable: {job.borradorLocal.pagina.titulo}. El resto del encargo sigue pendiente.</p>
         {job.borradorLocal.reservas && <p className="mt-1">El botón «Reservar cita» está preparado, pero no admite citas hasta añadir el enlace de una agenda de reservas.</p>}
-        {onAbrirBorradorLocal && <button className={secundario + " mt-2"} type="button" onClick={() => onAbrirBorradorLocal(job.borradorLocal.pagina)}>
+        {onAbrirBorradorLocal && <button className={secundario + " mt-2"} type="button" onClick={() => onAbrirBorradorLocal({ ...job.borradorLocal.pagina, visual: aplicarImagenesWeb(job.borradorLocal.pagina.visual, job.imagenesWeb) })}>
           Abrir borrador local en el editor
         </button>}
       </section>}
@@ -345,10 +349,10 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
           </div>}
           {!tarea.entrega && tarea.parcial && <details className="mt-2 text-sm">
             <summary className="cursor-pointer">Ver avance guardado</summary>
-            <Pieza agente={tarea.agente} entrega={tarea.parcial} onEditarWeb={onEditarWeb && (pieza => onEditarWeb(pieza, job.objetivo))} />
+            <Pieza agente={tarea.agente} entrega={tarea.parcial} onEditarWeb={onEditarWeb && (pieza => onEditarWeb(pieza, job.objetivo, job.imagenesWeb))} />
             <p className="my-2 whitespace-pre-wrap break-words">{tarea.notas || tarea.parcial}</p>
           </details>}
-          {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} onEditarWeb={onEditarWeb && (pieza => onEditarWeb(pieza, job.objetivo))} />}
+          {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} onEditarWeb={onEditarWeb && (pieza => onEditarWeb(pieza, job.objetivo, job.imagenesWeb))} />}
           {tarea.entrega && <details className="mt-2 text-sm">
             <summary className="w-fit cursor-pointer font-semibold">Ver texto de la entrega <ArrowUpRight size={13} className="inline" aria-hidden="true" /></summary>
             <p className="my-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3">{tarea.entrega}</p>
@@ -364,4 +368,5 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
     </div>}
   </section>;
 }
+
 

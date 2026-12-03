@@ -104,3 +104,15 @@ En **Oficina → Estado de las fuentes → Comprobar fuentes** puedes verificar,
 ### Fotos y diseño visual en el editor web
 
 En **Oficina → Editor web**, una propuesta nueva de peluquería o su plantilla local incluye portada y galería con imágenes ilustrativas generadas para la demo. No son fotos del negocio. Cambia el diseño de portada o sube tus fotos JPG, PNG o WebP en **Imágenes: portada y galería**. En un borrador anterior, el botón de imágenes de peluquería rellena la portada o galería vacías sin sustituir fotos existentes. Añade una descripción a tus fotos, guarda y prueba la vista móvil. Las fotos se optimizan en el navegador; Ollama no las recibe. El HTML descargado incluye las fotos y se abre sin conexión. Nada se publica ni se activa una agenda: el botón de cita solo funciona al configurar un enlace HTTPS válido.
+
+
+### Imágenes originales para las webs (ComfyUI local)
+
+Biz Radar puede crear una portada y una imagen de galería antes de pasar el encargo al agente Webs. Es **opcional y local**: no se conecta a servicios de pago, no sube tus datos y no usa Ollama para generar imágenes.
+
+1. Instala [ComfyUI para Windows](https://docs.comfy.org/installation/comfyui_portable_windows) con soporte para tu GPU. Usa solo nodos incluidos, sin extensiones. Arranca ComfyUI en este PC, en su dirección local `127.0.0.1:8188`. No lo expongas en la red.
+2. En `ComfyUI/models/checkpoints`, coloca un modelo base **SDXL** en formato `.safetensors` (por ejemplo `sd_xl_base_1.0.safetensors` de la [ficha oficial de SDXL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0)). Conserva el nombre del archivo. Revisa la licencia del modelo para el uso que vayas a darle.
+3. En `.env.biz-local.local` de Biz Radar, añade una línea como `BIZ_RADAR_IMAGE_CHECKPOINT=sd_xl_base_1.0.safetensors` y reinicia Biz Radar. Conserva cualquier configuración que ya tengas.
+4. Abre **Oficina → Imágenes → Comprobar motor de imágenes**. Puedes generar una foto de prueba del sector que elijas. Después, prueba un encargo nuevo desde **Coordinador** o crea una web desde el editor de **Webs**.
+
+En la entrega, abre la web en el editor para ver y sustituir las imágenes. Las generadas se marcan como ilustrativas; nunca se presentan como fotos reales del negocio. Si prefieres usar tus fotos, escribe «sin imágenes» en el encargo y súbelas luego al editor. Si ComfyUI está apagado o falla, Webs continúa y el encargo indica el motivo. El HTML conserva las imágenes sin necesitar ComfyUI. ComfyUI también deja sus PNG originales en su carpeta de salida.

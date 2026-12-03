@@ -26,12 +26,12 @@ function descargar(tarea, index) {
 
 function tituloEstado(job, activo) {
   if (job.estado === "completo") return "Completado";
-  if (job.estado === "bloqueado") return "Necesita atención";
+  if (job.estado === "bloqueado") return job.borradorLocal ? "Borrador local listo · Encargo pendiente" : "Necesita atención";
   if (!activo) return "Por continuar";
   return job.estado === "planificando" ? "Asignando tareas" : "En curso";
 }
 
-export default function Encargos({ agentes, onOcupados, onEditarWeb, children }) {
+export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorradorLocal, children }) {
   const [objetivo, setObjetivo] = useState("");
   const [ambito,setAmbito] = useState("");
   const [memoria,setMemoria] = useState(null);
@@ -235,7 +235,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
         {memoria?.cuadernos.map(c=><option key={c.id} value={c.id}>{c.nombre}</option>)}
       </select>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">Ollama local · Historial en este navegador</p>
+        <p className="text-xs text-muted-foreground">Ollama local · Alternativa sin IA para webs compatibles · Historial en este navegador</p>
         <button type="submit" disabled={!listo || !objetivo.trim() || Boolean(activo)}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           <Send size={15} aria-hidden="true" />Enviar encargo
@@ -263,6 +263,14 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
         <p><strong>Paso detenido: {agentePendiente}.</strong> {job.error}</p>
         {entregadas > 0 && <p className="mt-1">Las entregas anteriores siguen guardadas. No se repetirán al continuar.</p>}
       </div>
+      {job.borradorLocal && job.estado !== "completo" && <section className="my-3 rounded-xl border border-border p-3 text-sm" aria-label="Alternativa local">
+        <h3 className="font-semibold">Web preparada sin Ollama</h3>
+        <p>Se guardó un borrador editable: {job.borradorLocal.pagina.titulo}. El resto del encargo sigue pendiente.</p>
+        {job.borradorLocal.reservas && <p className="mt-1">El botón «Reservar cita» está preparado, pero no admite citas hasta añadir el enlace de una agenda de reservas.</p>}
+        {onAbrirBorradorLocal && <button className={secundario + " mt-2"} type="button" onClick={() => onAbrirBorradorLocal(job.borradorLocal.pagina)}>
+          Abrir borrador local en el editor
+        </button>}
+      </section>}
       {job.estado !== "completo" && !ejecutando && <button type="button" className={secundario + " mt-3"} disabled={Boolean(activo) || !listo} onClick={() => iniciar(job)}>
         <RotateCw size={14} aria-hidden="true" />{job.tareas.length ? "Continuar desde el paso pendiente" : "Reintentar planificación"}
       </button>}

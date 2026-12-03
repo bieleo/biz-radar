@@ -68,53 +68,114 @@ function contextoPrevio(tareas) {
   }).join("\n\n");
 }
 
-// Each finished step is persisted before the next request, including after a retry.
+// Saved plans from older versions were sequential. Do not guess missing dependencies.
+export function dependenciasPendientes(tareas, index) {
+  const refs = tareas[index].dependeDe ?? tareas.slice(0, index).map((_, i) => i + 1);
+  return refs.filter(n => !tareas[n - 1]?.entrega);
+}
+
+function dependenciasValidas(tarea, index) {
+  const d = tarea.dependeDe;
+  return d === undefined || (Array.isArray(d) && d.length <= index && new Set(d).size === d.length &&
+    d.every(n => Number.isInteger(n) && n > 0 && n <= index));
+}
+
+function sugerir(error) {
+  const msg = error?.message || "Fallo sin un diagnóstico del motor local.";
+  const siguientePaso = /abre ollama|ollama no responde|se perdió la conexión|no está disponible/i.test(msg)
+    ? "Comprueba que Biz Radar y Ollama están abiertos en este PC."
+    : /modelo|HTTP/i.test(msg) ? "En Oficina, comprueba el modelo local y vuelve a intentar ese paso."
+    : /tiempo|interrum/i.test(msg) ? "Revisa si Ollama sigue abierto; vuelve a intentar solo el paso pendiente."
+    : /respuesta incompleta|no devolvió/i.test(msg) ? "El motor no entregó un resultado usable. Comprueba el modelo local y vuelve a intentar este paso; no se repetirá lo anterior."
+    : "Revisa la causa indicada antes de volver a intentar este paso.";
+  return { problema: msg, siguientePaso };
+}
+
+// Save each result in isolation; a failure never discards earlier deliveries.
 export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias, memoria = "" }) {
   let job = initial;
+  const datoAdicional = initial.datoAdicional || "";
   async function persistir(changes) {
     signal.throwIfAborted();
-    job = { ...job, ...changes };
-    await registrar(job);
+    const next = { ...job, ...changes };
+    await registrar(next);
+    job = next;
   }
-  try {
-    if (!job.tareas.length) {
-      actividad("coordinador");
-      await persistir({ estado: "planificando", error: "" });
-      const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(memoria && { memoria }) }, signal);
-      if (!Array.isArray(tareas) || !tareas.length || tareas.length > 8 ||
-          tareas.some(t => !agentes.has(t?.agente) || typeof t.encargo !== "string" || !t.encargo.trim() || t.encargo.length > 2000)) {
-        throw new MotorNoDisponible("El coordinador devolvió un plan que no se puede ejecutar.");
-      }
-      await persistir({ tareas: tareas.map(({ agente, encargo }) => ({ agente, encargo, entrega: "" })) });
-    }
-    for (let index = 0; index < job.tareas.length; index++) {
-      const tarea = job.tareas[index];
-      if (tarea.entrega) continue;
-      actividad(tarea.agente);
-      await persistir({ estado: "ejecutando", error: "" });
-      const { entrega } = await solicitar("ejecutar", {
-        objetivo: job.objetivo,
-        agente: tarea.agente,
-        encargo: tarea.encargo,
-        preferencias: preferencias(tarea.agente),
-        contexto: contextoPrevio(job.tareas.slice(0, index)),
-        ...(memoria && { memoria }),
-      }, signal);
-      if (typeof entrega !== "string" || !entrega.trim()) throw new MotorNoDisponible("El especialista no devolvió una entrega.");
-      await persistir({ tareas: job.tareas.map((item, i) => i === index ? { ...item, entrega } : item) });
-    }
-    await persistir({ estado: "completo", error: "" });
-  } catch (error) {
-    if (signal.aborted) return;
-    const motorDetenido = error instanceof MotorNoDisponible;
+  async function detener(error, motorDetenido) {
     const borrador = !job.borradorLocal && motorDetenido && !job.tareas.some(t => t.agente === "webs" && leerPieza(t.entrega))
       ? borradorWebLocal(job.objetivo) : null;
     await persistir({
-      estado: "bloqueado",
-      error: motorDetenido && !borrador && !job.borradorLocal
-        ? error.message + " No hay una alternativa local verificada para este encargo."
-        : error.message,
+      estado: "bloqueado", pasoActivo: null, error,
       ...(borrador && { borradorLocal: borrador }),
     });
+  }
+  if (!job.tareas.length) {
+    actividad("coordinador");
+    await persistir({ estado: "planificando", pasoActivo: null, error: "" });
+    let plan;
+    try {
+      const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(datoAdicional && { datoAdicional }), ...(memoria && { memoria }) }, signal);
+      if (!Array.isArray(tareas) || !tareas.length || tareas.length > 8 ||
+          tareas.some((t, i) => !agentes.has(t?.agente) || typeof t.encargo !== "string" ||
+            !t.encargo.trim() || t.encargo.length > 2000 || !dependenciasValidas(t, i))) {
+        throw new MotorNoDisponible("El coordinador devolvió un plan que no se puede ejecutar.");
+      }
+      plan = tareas.map(({ agente, encargo, dependeDe }) => ({
+        agente, encargo, entrega: "", ...(dependeDe !== undefined && { dependeDe }),
+      }));
+    } catch (error) {
+      if (!signal.aborted) {
+        const { problema, siguientePaso } = sugerir(error);
+        const offline = error instanceof MotorNoDisponible;
+        const sinAlternativa = offline && !job.borradorLocal && !borradorWebLocal(job.objetivo)
+          ? " No hay una alternativa local verificada para planificar este encargo." : "";
+        await detener(problema + " " + siguientePaso + sinAlternativa, offline);
+      }
+      return;
+    }
+    await persistir({ tareas: plan });
+  }
+  let motorDetenido = false;
+  for (let index = 0; index < job.tareas.length; index++) {
+    const tarea = job.tareas[index];
+    if (tarea.entrega || dependenciasPendientes(job.tareas, index).length) continue;
+    if (signal.aborted) return;
+    actividad(tarea.agente);
+    await persistir({ estado: "ejecutando", pasoActivo: index, error: "" });
+    let cambios;
+    try {
+      const { entrega, problema, siguientePaso, notas } = await solicitar("ejecutar", {
+        objetivo: job.objetivo, agente: tarea.agente, encargo: tarea.encargo,
+        preferencias: preferencias(tarea.agente),
+        contexto: contextoPrevio(job.tareas.slice(0, index).filter(t => t.entrega)),
+        ...(tarea.parcial && { borradorPrevio: tarea.parcial.slice(0, 2500) }),
+        ...(tarea.problema && { incidenciaPrevia: tarea.problema.slice(0, 600) }),
+        ...(datoAdicional && { datoAdicional }),
+        ...(memoria && { memoria }),
+      }, signal);
+      if (typeof problema === "string" && problema.trim() && typeof siguientePaso === "string" && siguientePaso.trim()) {
+        cambios = {
+          problema, siguientePaso,
+          parcial: typeof entrega === "string" && entrega.trim() ? entrega : tarea.parcial ?? "",
+          notas: typeof notas === "string" ? notas : tarea.notas ?? "",
+        };
+        motorDetenido = true;
+      } else {
+        if (typeof entrega !== "string" || !entrega.trim()) throw new MotorNoDisponible("El especialista no devolvió una entrega.");
+        cambios = { entrega, problema: "", siguientePaso: "", parcial: "", notas: "" };
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      cambios = sugerir(error);
+      motorDetenido ||= error instanceof MotorNoDisponible;
+    }
+    await persistir({ tareas: job.tareas.map((item, i) => i === index ? { ...item, ...cambios } : item) });
+  }
+  if (signal.aborted) return;
+  const pendientes = job.tareas.filter(t => !t.entrega);
+  if (!pendientes.length) {
+    await persistir({ estado: "completo", pasoActivo: null, error: "" });
+  } else {
+    await detener("", motorDetenido);
   }
 }

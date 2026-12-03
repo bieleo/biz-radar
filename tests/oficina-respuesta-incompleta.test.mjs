@@ -12,6 +12,7 @@ import { exportarWeb, plantillaPeluqueria, validarWeb } from "../src/lib/oficina
 const completo = content => ({ done: true, done_reason: "stop", message: { content } });
 const cortado = { done: true, done_reason: "length", message: { content: '{"a medias":' } };
 const pieza = JSON.stringify({ titulo: "Peluquería", bloques: [{ titulo: "Servicios", texto: "Corte y peinado." }], llamada: "Reservar cita" });
+const salidaWeb = JSON.stringify({ entrega: "", problema: "", siguientePaso: "", pieza: JSON.parse(pieza) });
 const tareaLegal = { agente: "legal", encargo: "Revisar texto", entrega: "Revisión guardada" };
 const tareaWeb = { agente: "webs", encargo: "Crear borrador de web con reservas", entrega: "" };
 const objetivo = "Crea una web con reservas para una peluquería";
@@ -60,7 +61,7 @@ async function continuar(solicitar, estado) {
 }
 
 test("un corte en Webs se reintenta una vez y conserva la entrega legal", async t => {
-  const { solicitar, llamadas } = await oficina(t, [cortado, completo(pieza)]);
+  const { solicitar, llamadas } = await oficina(t, [cortado, completo(salidaWeb)]);
   const final = await continuar(solicitar);
   assert.equal(final.estado, "completo", final.error);
   assert.equal(final.tareas[0].entrega, tareaLegal.entrega);
@@ -72,10 +73,10 @@ test("un corte en Webs se reintenta una vez y conserva la entrega legal", async 
 });
 
 test("si se corta dos veces, no entrega contenido parcial y se puede continuar", async t => {
-  const { solicitar, llamadas } = await oficina(t, [cortado, cortado, completo(pieza)]);
+  const { solicitar, llamadas } = await oficina(t, [cortado, cortado, completo(salidaWeb)]);
   const detenido = await continuar(solicitar);
   assert.equal(detenido.estado, "bloqueado", detenido.error);
-  assert.match(detenido.error, /respuesta incompleta en dos intentos/);
+  assert.match(detenido.tareas[1].problema, /respuesta incompleta en dos intentos/);
   assert.equal(detenido.tareas[0].entrega, tareaLegal.entrega);
   assert.equal(detenido.tareas[1].entrega, "");
   assert.equal(detenido.borradorLocal.pagina.boton, "Reservar cita");

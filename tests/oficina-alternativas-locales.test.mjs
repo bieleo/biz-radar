@@ -35,7 +35,9 @@ test("el borrador avanza aunque falle otro agente, y al continuar no se repite L
     { agente:"webs", encargo:"Crear borrador web", entrega:"" },
   ];
   const detenido = await ejecutar({ tareas });
-  assert.deepEqual(detenido.tareas,tareas);
+  assert.deepEqual(detenido.tareas[0], tareas[0]);
+  assert.equal(detenido.tareas[1].problema, "Ollama no responde");
+  assert.deepEqual(detenido.tareas[2], tareas[2]);
   assert.equal(detenido.borradorLocal.pagina.titulo, "Tu peluquería");
   const llamados = [];
   const final = await ejecutar(detenido, async (_, datos) => {

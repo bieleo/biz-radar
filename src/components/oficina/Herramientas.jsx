@@ -95,7 +95,9 @@ function Panel({ agente, onEditarWeb }) {
       }, c.signal);
       if (!c.signal.aborted) {
         setEntrega(resultado.entrega);
-        setStatus("El agente ha entregado su respuesta. No se ha aplicado ningún cambio externo.");
+        setStatus(resultado.problema
+          ? "Problema: " + resultado.problema + " Cómo seguir: " + resultado.siguientePaso
+          : "El agente ha entregado su respuesta. No se ha aplicado ningún cambio externo.");
       }
     } catch (e) {
       if (!c.signal.aborted) setStatus(e?.message || "El agente no pudo completar la entrega.");

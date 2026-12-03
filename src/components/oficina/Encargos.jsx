@@ -108,6 +108,8 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
   const nombres = new Map(agentes.map(a => [a.id, a.nombre]));
   const entregadas = job?.tareas.filter(t => t.entrega).length ?? 0;
   const paso = job?.tareas.findIndex(t => !t.entrega);
+  const pendiente = paso >= 0 ? job.tareas[paso] : null;
+  const agentePendiente = pendiente ? nombres.get(pendiente.agente) ?? pendiente.agente : "Coordinador";
   const ejecutando = enCurso.some(j => j.id === job?.id);
   const entregas = historial.flatMap(j => j.tareas.flatMap((t, i) => t.entrega ? [{ id: j.id, tarea: t, indice: i, objetivo: j.objetivo }] : []));
   useEffect(() => {
@@ -257,7 +259,10 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
         {job.tareas.length > 0 && <span className="text-muted-foreground">· {entregadas} de {job.tareas.length} entregadas</span>}
       </div>
       {activo === job.id && <p className="mt-1 text-xs text-muted-foreground">Mantén la oficina abierta durante la ejecución. Si sales, podrás continuar desde la última entrega guardada.</p>}
-      {job.error && <p role="alert" className="my-3 rounded-xl border border-border bg-muted p-3 text-sm">{job.error}</p>}
+      {job.error && <div role="alert" className="my-3 rounded-xl border border-border bg-muted p-3 text-sm">
+        <p><strong>Paso detenido: {agentePendiente}.</strong> {job.error}</p>
+        {entregadas > 0 && <p className="mt-1">Las entregas anteriores siguen guardadas. No se repetirán al continuar.</p>}
+      </div>
       {job.estado !== "completo" && !ejecutando && <button type="button" className={secundario + " mt-3"} disabled={Boolean(activo) || !listo} onClick={() => iniciar(job)}>
         <RotateCw size={14} aria-hidden="true" />{job.tareas.length ? "Continuar desde el paso pendiente" : "Reintentar planificación"}
       </button>}
@@ -265,7 +270,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
         {job.tareas.map((tarea, index) => <li key={index} tabIndex={-1} id={"oficina-entrega-" + index} className="scroll-mt-20 rounded-xl border border-border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">{nombres.get(tarea.agente) ?? tarea.agente}</h3>
-            <span className="text-xs text-muted-foreground">{tarea.entrega ? "Entregado" : index === paso && ejecutando ? "Trabajando" : "Pendiente"}</span>
+            <span className="text-xs text-muted-foreground">{tarea.entrega ? "Entregado" : index === paso && ejecutando ? "Trabajando" : index === paso && job.estado === "bloqueado" ? "Detenido" : "Pendiente"}</span>
           </div>
           <p className="mt-1 break-words text-sm text-muted-foreground">{tarea.encargo}</p>
           {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} onEditarWeb={onEditarWeb} />}

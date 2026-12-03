@@ -2,8 +2,11 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { leerPerfil } from "./src/lib/oficina/perfil.js";
 
+import { esquemaWeb, validarWeb } from "./src/lib/oficina/editor-web.js";
+
 const statusPath = "/api/oficina/estado";
-const paths = new Set(["/api/oficina/plan", "/api/oficina/ejecutar", statusPath]);
+const webPath = "/api/oficina/editor-web";
+const paths = new Set(["/api/oficina/plan", "/api/oficina/ejecutar", statusPath, webPath]);
 const loopback = new Set(["127.0.0.1", "::ffff:127.0.0.1", "::1"]);
 const hostPattern = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 
@@ -116,7 +119,26 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
   const objetivo = field(body.objetivo, 4000, "objetivo");
   let request;
   const planning = path === "/api/oficina/plan";
-  if (planning) {
+  if (path === webPath) {
+    const profile = team.get("webs");
+    if (!profile) throw new OfficeError(503, "El agente Webs no está configurado.");
+    let base = null;
+    if (body.base != null) {
+      try {
+        const { enlace: _enlace, ...pagina } = validarWeb(body.base);
+        base = pagina;
+      } catch {
+        throw new OfficeError(400, "La página actual no tiene un formato válido.");
+      }
+    }
+    request = {
+      format: esquemaWeb,
+      messages: [
+        { role: "system", content: profile.instrucciones + "\nEn este editor local eres el agente Webs. Devuelve una propuesta completa de página en JSON estructurado; no devuelvas HTML, Markdown ni JavaScript. No puedes navegar, publicar, enviar formularios ni confirmar citas. No inventes precios, direcciones, horarios, testimonios ni contacto. No escribas direcciones web: el usuario configura el destino del botón. Si hay una página base, aplica solo los cambios pedidos y conserva el resto, incluidos los datos confirmados, el orden y el estilo. Mantén la lengua de la página base, o utiliza la solicitada. Usa secciones que aporten contenido concreto, sin rellenar con datos falsos." },
+        { role: "user", content: JSON.stringify({ objetivo, paginaActual: base }) },
+      ],
+    };
+  } else if (planning) {
     const roster = [...team.values()].map(profile => profile.id + ": " + profile.descripcion).join("\n");
     request = {
       format: planSchema([...team.keys()]),
@@ -144,6 +166,14 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
   const content = result?.message?.content;
   if (result?.done !== true || result.done_reason === "length" || typeof content !== "string" || !content.trim()) {
     throw new OfficeError(502, "Ollama no terminó la respuesta. Reintenta con un encargo más concreto.");
+  }
+  if (path === webPath) {
+    try {
+      if (content.length > 20000) throw new Error("Propuesta demasiado larga");
+      return { pagina: validarWeb(JSON.parse(content), { propuesta: true }) };
+    } catch {
+      throw new OfficeError(502, "El agente Webs no devolvió una página válida. Tu borrador no ha cambiado.");
+    }
   }
   if (planning) return validatePlan(content, team);
   if (content.length > 12000) throw new OfficeError(502, "La entrega es demasiado extensa. Reintenta con un encargo más concreto.");

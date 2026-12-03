@@ -29,7 +29,7 @@ function tituloEstado(job, activo) {
   return job.estado === "planificando" ? "Asignando tareas" : "En curso";
 }
 
-export default function Encargos({ agentes, onOcupados, children }) {
+export default function Encargos({ agentes, onOcupados, onEditarWeb, children }) {
   const [objetivo, setObjetivo] = useState("");
   const [historial, setHistorial] = useState([]);
   const [seleccion, setSeleccion] = useState(null);
@@ -230,7 +230,7 @@ export default function Encargos({ agentes, onOcupados, children }) {
             <span className="text-xs text-muted-foreground">{tarea.entrega ? "Entregado" : index === paso && ejecutando ? "Trabajando" : "Pendiente"}</span>
           </div>
           <p className="mt-1 break-words text-sm text-muted-foreground">{tarea.encargo}</p>
-          {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} />}
+          {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} onEditarWeb={onEditarWeb} />}
           {tarea.entrega && <details className="mt-2 text-sm">
             <summary className="w-fit cursor-pointer font-semibold">Ver texto de la entrega <ArrowUpRight size={13} className="inline" aria-hidden="true" /></summary>
             <p className="my-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3">{tarea.entrega}</p>

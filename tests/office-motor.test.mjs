@@ -131,3 +131,22 @@ test("el editor rechaza propuestas mal formadas sin devolver una página", async
   assert.match(result.body.error, /borrador no ha cambiado/);
   assert.equal(Object.hasOwn(result.body, "pagina"), false);
 });
+
+test("la bandeja solicita solo un borrador para casos ficticios del catálogo", async () => {
+  const { send, calls } = harness({ chat: { done: true, message: { content: JSON.stringify({ respuesta: "Revisamos la franja antes de confirmar." }) } } });
+  assert.equal((await send("atencion-demo", { objetivo: "texto de un cliente real" })).status, 400);
+  assert.deepEqual(calls, []);
+  const r = await send("atencion-demo", { objetivo: "cita", mensaje: "No se usa este texto" });
+  assert.deepEqual(r.body, { respuesta: "Revisamos la franja antes de confirmar." });
+  const [system, user] = calls.at(-1).data.messages;
+  assert.match(system.content, /No confirmes citas/);
+  assert.match(user.content, /día de la demo/);
+  assert.doesNotMatch(user.content, /No se usa/);
+});
+
+test("la bandeja rechaza borradores vacíos o no estructurados", async () => {
+  const { send } = harness({ chat: { done: true, message: { content: "enviado" } } });
+  const result = await send("atencion-demo", { objetivo: "precio" });
+  assert.equal(result.status, 502);
+  assert.equal(Object.hasOwn(result.body, "respuesta"), false);
+});

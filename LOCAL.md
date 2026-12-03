@@ -66,3 +66,11 @@ En **Oficina de agentes → Abrir las herramientas gratuitas**, elige un especia
 - **Legal**: checklist preliminar de datos y permisos, sin comprobación jurídica automática.
 
 No se publican webs, crean anuncios, envían mensajes ni cambian fichas o citas desde este panel.
+
+### Probar atención por WhatsApp e Instagram
+
+En **Oficina de agentes → Probar atención por WhatsApp**, elige una consulta ficticia de Salón Demo. **Pedir borrador al agente** usa Ollama en tu PC; también puedes usar la plantilla sin Ollama o escribir a mano. Edita el texto y pulsa **Simular respuesta**. Queda guardada en este navegador, no enviada a una cuenta.
+
+Para comprobar una doble reserva, elige el primer caso y confirma su cita solo en la demo. Después abre la segunda solicitud: se solapa y el botón de confirmación queda bloqueado. Puedes reiniciar la demo sin tocar el CRM, el editor web ni Google Calendar. El panel separado de Calendar requiere autorización de la agenda de pruebas y no está conectado a la bandeja.
+
+No se abre ningún acceso desde Internet. Para probar con mensajes reales más adelante, primero se debe configurar una cuenta y un número de negocio autorizados mediante la [plataforma oficial de WhatsApp Business](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/) y probar recepción y revisión manual. No expongas el servidor local de Biz Radar con un túnel.

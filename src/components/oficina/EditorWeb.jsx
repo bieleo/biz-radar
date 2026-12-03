@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { enlaceWeb, exportarWeb, guardarVersion, limiteVersiones, limites, nuevaWeb, temas, tipos, validarWeb } from "../../lib/oficina/editor-web.js";
+import { enlaceWeb, exportarWeb, guardarVersion, limiteVersiones, limites, nuevaWeb, plantillaPeluqueria, temas, tipos, validarWeb } from "../../lib/oficina/editor-web.js";
 import { pedirMotor } from "./encargos.js";
 
 const key = "bizradar.oficina.webes.v1";
@@ -94,14 +94,14 @@ export default function EditorWeb({ entregaWeb }) {
     const next = { ...data, proyectos: data.proyectos.map(p => p.id === version.id ? version : p) };
     return persistir(next, texto);
   }
-  function cambiar(id) {
+  function cambiar(id, plantilla) {
     if (bloqueado || (sucio && !window.confirm("Hay cambios sin guardar. ¿Salir de esta página sin guardarlos?"))) return;
-    const meta = id ? data.proyectos.find(p => p.id === id) : nuevo(crypto.randomUUID());
+    const meta = id ? data.proyectos.find(p => p.id === id) : { ...nuevo(crypto.randomUUID()), ...(plantilla && { pagina: plantilla }) };
     if (!meta || (!id && data.proyectos.length >= maxProyectos)) return;
     const next = { activo: meta.id, proyectos: id ? data.proyectos : [...data.proyectos, meta] };
-    if (persistir(next, id ? "Página abierta." : "Nueva página preparada.")) {
+    if (persistir(next, id ? "Página abierta." : plantilla ? "Plantilla de peluquería guardada. Añade el enlace de tu agenda para activar el botón; no se ha conectado ninguna reserva." : "Nueva página preparada.")) {
       setPagina(meta.pagina);
-      setModo(id ? "modificar" : "crear");
+      setModo(id || plantilla ? "modificar" : "crear");
       setPeticion("");
     }
   }
@@ -178,6 +178,7 @@ export default function EditorWeb({ entregaWeb }) {
           </select>
         </label>
         <button type="button" className={button} disabled={bloqueado || data.proyectos.length >= maxProyectos} onClick={() => cambiar(null)}>Nueva página</button>
+        <button type="button" className={button} disabled={bloqueado || data.proyectos.length >= maxProyectos} onClick={() => cambiar(null, plantillaPeluqueria())}>Plantilla de peluquería (sin Ollama)</button>
         <button type="button" className={button} disabled={bloqueado || !sucio} onClick={() => guardar(guardarVersion(guardado, pagina), "Página guardada.")}>Guardar cambios</button>
         <button type="button" className={button} disabled={!pagina.titulo.trim()} onClick={descargar}>Descargar HTML actual</button>
         {sucio && <small className="text-muted-foreground">Cambios manuales sin guardar</small>}

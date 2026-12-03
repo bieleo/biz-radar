@@ -1,3 +1,8 @@
+import { leerPieza } from "./piezas.js";
+import { borradorWebLocal } from "../../lib/oficina/alternativas-locales.js";
+
+export class MotorNoDisponible extends Error {}
+
 const prefix = "bizradar.oficina.encargo.v1.";
 
 export function leerEncargo(storage, id) {
@@ -38,13 +43,19 @@ export async function pedirMotor(accion, payload, signal) {
     });
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new Error("Se perdió la conexión con Biz Radar. Comprueba el servidor local y reintenta.");
+    throw new MotorNoDisponible("Se perdió la conexión con el motor de Biz Radar.");
   }
   if (!response.headers.get("content-type")?.includes("application/json")) {
-    throw new Error("El motor de la oficina no está disponible en esta dirección. Abre Biz Radar en modo local con Ollama.");
+    const TipoError = response.ok || response.status === 404 || response.status >= 500 ? MotorNoDisponible : Error;
+    throw new TipoError("El motor de la oficina no está disponible en esta dirección.");
   }
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "El motor no pudo completar la petición.");
+  const TipoError = response.ok || response.status === 502 || response.status === 503 || response.status === 504 ? MotorNoDisponible : Error;
+  let result;
+  try { result = await response.json(); } catch {
+    signal.throwIfAborted();
+    throw new TipoError("El motor no devolvió una respuesta legible.");
+  }
+  if (!response.ok) throw new TipoError(result?.error || "El motor no pudo completar la petición.");
   return result;
 }
 
@@ -72,7 +83,7 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
       const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(memoria && { memoria }) }, signal);
       if (!Array.isArray(tareas) || !tareas.length || tareas.length > 8 ||
           tareas.some(t => !agentes.has(t?.agente) || typeof t.encargo !== "string" || !t.encargo.trim() || t.encargo.length > 2000)) {
-        throw new Error("El coordinador devolvió un plan que no se puede ejecutar. Puedes reintentarlo.");
+        throw new MotorNoDisponible("El coordinador devolvió un plan que no se puede ejecutar.");
       }
       await persistir({ tareas: tareas.map(({ agente, encargo }) => ({ agente, encargo, entrega: "" })) });
     }
@@ -89,11 +100,21 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
         contexto: contextoPrevio(job.tareas.slice(0, index)),
         ...(memoria && { memoria }),
       }, signal);
-      if (typeof entrega !== "string" || !entrega.trim()) throw new Error("El especialista no devolvió una entrega. Puedes reintentar este paso.");
+      if (typeof entrega !== "string" || !entrega.trim()) throw new MotorNoDisponible("El especialista no devolvió una entrega.");
       await persistir({ tareas: job.tareas.map((item, i) => i === index ? { ...item, entrega } : item) });
     }
     await persistir({ estado: "completo", error: "" });
   } catch (error) {
-    if (!signal.aborted) await persistir({ estado: "bloqueado", error: error.message });
+    if (signal.aborted) return;
+    const motorDetenido = error instanceof MotorNoDisponible;
+    const borrador = !job.borradorLocal && motorDetenido && !job.tareas.some(t => t.agente === "webs" && leerPieza(t.entrega))
+      ? borradorWebLocal(job.objetivo) : null;
+    await persistir({
+      estado: "bloqueado",
+      error: motorDetenido && !borrador && !job.borradorLocal
+        ? error.message + " No hay una alternativa local verificada para este encargo."
+        : error.message,
+      ...(borrador && { borradorLocal: borrador }),
+    });
   }
 }

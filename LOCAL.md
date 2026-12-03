@@ -45,3 +45,11 @@ BIZRADAR_GOOGLE_KEY_FILE="C:/Users/TU_USUARIO/AppData/Local/BizRadarSecrets/cale
 El diagnóstico por sí solo comprueba lectura, no escritura. La exclusión de escrituras simultáneas solo cubre este proceso local; un cambio manual en Google Calendar sigue pudiendo ocurrir después de consultar la disponibilidad. El piloto público con bandeja y reservas de clientes no está habilitado.
 
 Referencias: [cuenta de servicio](https://developers.google.com/identity/protocols/oauth2/service-account?hl=es), [permisos de Calendar](https://developers.google.com/workspace/calendar/api/concepts/sharing).
+
+### Editor web de la Oficina
+
+Abre **Oficina de agentes → Abrir el editor web**. Puedes crear una página desde cero, editarla sin Ollama o pedirle al agente Webs que modifique la que estás viendo. Las entregas HTML del Coordinador también se pueden abrir con **Abrir en el editor web**. Se cargan como propuesta y no reemplazan la página al abrirlas.
+
+La columna de vista previa permite comparar la propuesta con la versión actual. **Aplicar propuesta** guarda una nueva versión; **Descartar propuesta** no cambia la página actual. **Guardar cambios** conserva los cambios manuales. Cada proyecto guarda hasta 12 versiones anteriores, incluidas las versiones recuperadas, y hay hasta 16 páginas por navegador. El botón de contacto mantiene el enlace que has introducido al pedir una revisión de una página existente. El agente no asigna enlaces.
+
+Puedes descargar HTML para llevártelo fuera del proyecto. Los borradores viven en el navegador de Biz Radar, no en GitHub ni en una cuenta online. Descargar no publica. Las páginas no aceptan solicitudes de cita por sí solas: el formulario y el calendario son integraciones aparte.

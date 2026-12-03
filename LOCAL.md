@@ -116,3 +116,10 @@ Biz Radar puede crear una portada y una imagen de galería antes de pasar el enc
 4. Abre **Oficina → Imágenes → Comprobar motor de imágenes**. Puedes generar una foto de prueba del sector que elijas. Después, prueba un encargo nuevo desde **Coordinador** o crea una web desde el editor de **Webs**.
 
 En la entrega, abre la web en el editor para ver y sustituir las imágenes. Las generadas se marcan como ilustrativas; nunca se presentan como fotos reales del negocio. Si prefieres usar tus fotos, escribe «sin imágenes» en el encargo y súbelas luego al editor. Si ComfyUI está apagado o falla, Webs continúa y el encargo indica el motivo. El HTML conserva las imágenes sin necesitar ComfyUI. ComfyUI también deja sus PNG originales en su carpeta de salida.
+
+
+### Fotos públicas y textos editables
+
+Para una web nueva, Imágenes busca primero fotos ilustrativas en **Wikimedia Commons**. Solo envía un tema genérico del sector, no el nombre del cliente, su ficha ni sus conversaciones. Para elegir otro tema genérico, añade al encargo una línea tipo `Fotos públicas: cerámica artesanal`. Escribe «sin buscar fotos» para usar solo las opciones locales, o «sin imágenes» para empezar sin fotos. Cuando faltan imágenes, el motor local intenta completarlas. Las fotos aportadas por el negocio se pueden subir y sustituir en el editor sin pedir una nueva web.
+
+El borrador y el HTML incluyen enlace al original, autor y licencia (CC BY, CC BY-SA o CC0). Las imágenes de Commons son ilustrativas, no fotos del negocio. Antes de publicar, revisa la ficha original y otros derechos que la licencia pueda no cubrir, como las personas o marcas visibles. En CC BY-SA la imagen adaptada conserva la misma licencia. [Guía de reutilización de Commons](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia). Los títulos, subtítulos, servicios y textos de botones son editables por separado.

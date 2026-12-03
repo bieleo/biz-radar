@@ -12,6 +12,7 @@ export function consultaCrm(objetivo) {
 
 export function conConsultaCrm(motor, entidad) {
   return async (accion, datos, signal) => {
+    if (accion !== "plan" && accion !== "ejecutar") return motor(accion, datos, signal);
     const tipo = consultaCrm(datos.objetivo);
     if (!tipo) return motor(accion, datos, signal);
     const encargo = tipo === "conteo" ? "Contar fichas del CRM local" : "Consultar fichas del CRM local";

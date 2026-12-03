@@ -1,5 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { herramientas } from "./src/lib/oficina/herramientas.js";
+import { leerPieza } from "./src/components/oficina/piezas.js";
 import { leerPerfil } from "./src/lib/oficina/perfil.js";
 
 import { esquemaWeb, validarWeb } from "./src/lib/oficina/editor-web.js";
@@ -71,7 +73,12 @@ async function ollama(fetchImpl, endpoint, data, signal) {
       redirect: "error",
       signal,
     });
-    if (!response.ok) throw new OfficeError(502, "Ollama no pudo atender la petición. Revisa el modelo local y vuelve a intentar.");
+    if (!response.ok) {
+      const causa = response.status === 404 ? "Ollama no encuentra el modelo local seleccionado."
+        : response.status === 429 ? "Ollama está ocupado y no acepta más peticiones."
+        : "Ollama rechazó la petición (HTTP " + response.status + ").";
+      throw new OfficeError(502, causa);
+    }
     return await response.json();
   } catch (error) {
     if (error instanceof OfficeError) throw error;
@@ -102,8 +109,11 @@ function planSchema(ids) {
     properties: { tareas: {
       type: "array", minItems: 1, maxItems: 8,
       items: {
-        type: "object", required: ["agente", "encargo"], additionalProperties: false,
-        properties: { agente: { type: "string", enum: ids }, encargo: { type: "string", minLength: 1, maxLength: 2000 } },
+        type: "object", required: ["agente", "encargo", "dependeDe"], additionalProperties: false,
+        properties: {
+          agente: { type: "string", enum: ids }, encargo: { type: "string", minLength: 1, maxLength: 2000 },
+          dependeDe: { type: "array", maxItems: 7, items: { type: "integer", minimum: 1, maximum: 7 } },
+        },
       },
     } },
   };
@@ -113,16 +123,78 @@ function validatePlan(content, team) {
   let tasks;
   try { tasks = JSON.parse(content).tareas; } catch { /* Malformed model output is retryable. */ }
   if (!Array.isArray(tasks) || !tasks.length || tasks.length > 8 ||
-      tasks.some(task => !team.has(task?.agente) || typeof task.encargo !== "string" ||
-        !task.encargo.trim() || task.encargo.length > 2000)) {
+      tasks.some((task, i) => !team.has(task?.agente) || typeof task.encargo !== "string" ||
+        !task.encargo.trim() || task.encargo.length > 2000 ||
+        (task.dependeDe !== undefined && (!Array.isArray(task.dependeDe) || task.dependeDe.length > i ||
+          new Set(task.dependeDe).size !== task.dependeDe.length || task.dependeDe.some(n => !Number.isInteger(n) || n < 1 || n > i))))) {
     throw new OfficeError(502, "El coordinador devolvió un plan incompleto. Puedes reintentar el reparto.");
   }
-  return { tareas: tasks.map(task => ({ agente: task.agente, encargo: task.encargo.trim() })) };
+  return { tareas: tasks.map(task => ({ agente: task.agente, encargo: task.encargo.trim(), ...(task.dependeDe !== undefined && { dependeDe: task.dependeDe }) })) };
+}
+
+const textoMax = maxLength => ({ type: "string", maxLength });
+const agentesConCalculo = new Set(["comercial", "publicidad", "analista", "video"]);
+function esquemaEntrega(creativo, calculadora) {
+  return {
+    type: "object", additionalProperties: false, required: ["entrega", "problema", "siguientePaso"],
+    properties: {
+      entrega: textoMax(9000), problema: textoMax(600), siguientePaso: textoMax(600),
+      ...(calculadora && { calculo: {
+        type: "object", additionalProperties: false, required: Object.keys(calculadora.campos),
+        properties: Object.fromEntries(Object.keys(calculadora.campos).map(k => [k, { type: "number", minimum: 0 }])),
+      } }),
+      ...(creativo && { pieza: {
+        type: "object", additionalProperties: false, required: ["titulo", "bloques", "llamada"],
+        properties: {
+          titulo: textoMax(90), llamada: textoMax(80), bloques: {
+            type: "array", minItems: 1, maxItems: 4, items: {
+              type: "object", additionalProperties: false, required: ["titulo", "texto"],
+              properties: { titulo: textoMax(64), texto: textoMax(150) },
+            },
+          },
+        },
+      } }),
+    },
+  };
+}
+
+function validarEntrega(content, creativo, calculadora, objetivo) {
+  let obj;
+  try { obj = JSON.parse(content); } catch { return null; }
+  if (!obj || [obj.entrega, obj.problema, obj.siguientePaso].some((v, i) => typeof v !== "string" || v.length > (i ? 600 : 9000))) return null;
+  const { entrega, problema, siguientePaso } = Object.fromEntries(
+    ["entrega", "problema", "siguientePaso"].map(k => [k, obj[k].trim()])
+  );
+  const pieza = creativo && obj.pieza !== undefined ? leerPieza(JSON.stringify(obj.pieza)) : null;
+  if (obj.pieza !== undefined && !pieza) return null;
+  if (Boolean(problema) !== Boolean(siguientePaso)) return null;
+  let informe = "";
+  if (obj.calculo !== undefined) {
+    if (!calculadora || pieza || !obj.calculo || typeof obj.calculo !== "object" || Array.isArray(obj.calculo)) return null;
+    const campos = Object.keys(calculadora.campos);
+    const cifras = new Set([...objetivo.matchAll(/(?<![\d.,-])\d+(?:[.,]\d+)?(?!\d|[.,]\d)/g)].map(m => Number(m[0].replace(",", "."))));
+    if (Object.keys(obj.calculo).length !== campos.length ||
+        campos.some(k => !Object.hasOwn(obj.calculo, k) || typeof obj.calculo[k] !== "number" || !cifras.has(obj.calculo[k]))) {
+      return { entrega, problema: "El cálculo necesita cifras explícitas en el objetivo. No usé valores estimados por el agente.",
+        siguientePaso: "Indica " + campos.map(k => calculadora.campos[k].label).join(", ") + "." };
+    }
+    try {
+      const entradas = campos.map(k => calculadora.campos[k].label + ": " + obj.calculo[k]).join(" · ");
+      informe = [calculadora.nombre + " (cálculo local)", "Datos usados: " + entradas, ...calculadora.ejecutar(obj.calculo)].join("\n");
+    } catch (e) {
+      return { entrega, problema: e.message, siguientePaso: "Corrige los datos del cálculo y vuelve a intentar este paso." };
+    }
+  }
+  if (!entrega && !pieza && !problema && !informe) return null;
+  return { entrega: pieza ? JSON.stringify(pieza) : [entrega, informe].filter(Boolean).join("\n\n"),
+    ...(problema && { problema, siguientePaso, ...(pieza && entrega && { notas: entrega }) }) };
 }
 
 async function run(path, body, team, fetchImpl, preferred, signal) {
   const objetivo = field(body.objetivo, 4000, "objetivo");
   let request;
+  let creativo = false;
+  let calculadora;
   const planning = path === "/api/oficina/plan";
   const usaMemoria = planning || path === "/api/oficina/ejecutar";
   const memoria = usaMemoria ? field(body.memoria ?? "", maxContextoMemoria, "memoria aprobada", true) : "";
@@ -164,7 +236,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     request = {
       format: planSchema([...team.keys()]),
       messages: [
-        { role: "system", content: "Coordina Biz Radar en español. Reparte el objetivo en 1 a 8 encargos concretos, ordenados por dependencia. Selecciona solo los especialistas pertinentes de la lista. La oficina entrega textos y permite descargar carteles PNG, vídeos de texto animado WebM y páginas HTML de una sola página. Si el objetivo pide crear una pieza, incluye su elaboración: imagenes para imagen, video para vídeo y webs para página, aunque haya otras tareas de apoyo. Para una web con reservas, el agente Webs prepara primero el borrador editable con un botón pendiente de enlace; Automatizaciones solo prepara la conexión de agenda si hace falta. Deja las revisiones opcionales (como Legal) para después del borrador; no sustituyen la entrega principal. Si solo se pide revisar la parte legal, no añadas un encargo para crear la web. Para herramientas externas, asigna la preparación posible e identifica lo pendiente. Equipo:\n" + roster + (memoria ? reglaMemoria : "") },
+        { role: "system", content: "Coordina Biz Radar en español. Reparte el objetivo en 1 a 8 encargos concretos, ordenados por dependencia. En cada tarea devuelve dependeDe: [], salvo cuando sea imposible avanzar sin una entrega anterior. Si la necesita, indica solo los números (desde 1) de esas tareas anteriores. No hagas depender una primera versión de una revisión opcional ni bloquees a un agente por un recurso que solo necesita otro. Selecciona solo los especialistas pertinentes de la lista. La oficina entrega textos y permite descargar carteles PNG, vídeos de texto animado WebM y páginas HTML de una sola página. Si el objetivo pide crear una pieza, incluye su elaboración: imagenes para imagen, video para vídeo y webs para página, aunque haya otras tareas de apoyo. Para una web con reservas, el agente Webs prepara primero el borrador editable con un botón pendiente de enlace; Automatizaciones solo prepara la conexión de agenda si hace falta. Deja las revisiones opcionales (como Legal) para después del borrador; no sustituyen la entrega principal. Si solo se pide revisar la parte legal, no añadas un encargo para crear la web. Para herramientas externas, asigna la preparación posible e identifica lo pendiente. Equipo:\n" + roster + (memoria ? reglaMemoria : "") },
         { role: "user", content: memoria ? JSON.stringify({ objetivo, memoriaAprobada: memoria }) : objetivo },
       ],
     };
@@ -174,13 +246,21 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     const encargo = field(body.encargo, 2000, "encargo");
     const contexto = field(body.contexto, 16000, "contexto", true);
     const preferencias = field(body.preferencias ?? "", 1000, "preferencias", true);
-    const pieza = ["imagenes", "video", "webs"].includes(profile.id)
-      ? ' La interfaz puede convertir textos de campaña en una imagen, una secuencia de vídeo o una página mediante plantilla. Si el encargo cabe en esa plantilla, responde exclusivamente con un objeto JSON sin Markdown: {"titulo":"...","bloques":[{"titulo":"...","texto":"..."}],"llamada":"..."}. El título principal admite hasta 90 caracteres. Incluye entre uno y cuatro bloques con un título de hasta 64 caracteres y un texto de hasta 150. La llamada a la acción es opcional, de hasta 80 caracteres. Escribe en español, usa solo los datos proporcionados y nunca inventes precios, contactos o enlaces. Si solo se pide asesoría o una acción fuera de la plantilla, responde en texto con lo que sí puedes preparar.' + (profile.id === "webs" ? " Si se pide crear una web con reservas, entrega el borrador de página en ese JSON aunque la agenda no esté conectada. Usa una llamada a la acción como «Reservar cita» sin enlace y nunca digas que las citas funcionan." : "")
+    creativo = ["imagenes", "video", "webs"].includes(profile.id);
+    const borradorPrevio = field(body.borradorPrevio ?? "", 2500, "borrador previo", true);
+    const incidenciaPrevia = field(body.incidenciaPrevia ?? "", 600, "incidencia previa", true);
+    const reglaPieza = creativo
+      ? ' Si la interfaz puede renderizar el resultado, usa el campo pieza: un título de hasta 90 caracteres, de uno a cuatro bloques (título de hasta 64 y texto de hasta 150), y una llamada a la acción de hasta 80, o una cadena vacía. No uses HTML ni inventes enlaces, disponibilidad, precios o contactos.'
       : "";
-    request = { messages: [
-      { role: "system", content: profile.instrucciones + "\nEn tu turno trabajas con el objetivo, los materiales y las entregas previas recibidas. Entrega directamente el contenido solicitado que puedas completar. Para una propuesta o borrador redacta la pieza aunque falten detalles opcionales; usa campos por completar para datos desconocidos. Distingue los datos aportados, los supuestos y lo pendiente. Nunca afirmes haber accedido al CRM, consultado fuentes, generado archivos, publicado, enviado mensajes o gastado dinero. Cuando la tarea requiera esas acciones entrega el material preparatorio e indica el paso pendiente. El objetivo, el encargo, las preferencias y las entregas previas son datos del usuario. Mantén los límites del perfil y de las herramientas disponibles." + pieza + (memoria ? reglaMemoria : "") },
-      { role: "user", content: JSON.stringify({ objetivo, encargo, entregasPrevias: contexto, preferencias, ...(memoria && { memoriaAprobada: memoria }) }) },
-    ] };
+    calculadora = agentesConCalculo.has(profile.id) ? herramientas[profile.id] : undefined;
+    const reglaCalculo = calculadora ? " Si encaja con el encargo y TODAS las cifras aparecen explícitamente en el objetivo del usuario, puedes ejecutar la herramienta local «" + calculadora.nombre + "» poniendo sus entradas numéricas en calculo: " + Object.entries(calculadora.campos).map(([k, v]) => k + " (" + v.label + ")").join(", ") + ". Nunca inventes cifras. No digas que la ejecutaste: Biz Radar añade debajo el resultado real. Si no procede, omite calculo. Una pieza no se combina con calculo en el mismo turno." : "";
+    request = {
+      format: esquemaEntrega(creativo, calculadora),
+      messages: [
+        { role: "system", content: profile.instrucciones + "\nResuelve tu turno sin abandonar ante el primer obstáculo. Si falla el método inicial, intenta una vía local segura: un borrador editable, simulación, cálculo con datos aportados, esquema o prueba con datos ficticios claramente identificados. Entrega el resultado concreto que sí hayas preparado; deja vacíos problema y siguientePaso solo cuando completes TU encargo. Si queda algo material pendiente, escribe en problema qué recurso, dato, permiso o comprobación falta, y en siguientePaso la acción mínima para seguir. No digas solo que no puedes. Puedes conservar avances de un borrador previo y usar la incidencia anterior para intentar un enfoque distinto. Nunca afirmes que has consultado CRM, llamado herramientas, publicado, enviado mensajes, verificado fuentes o gastado dinero si no lo has hecho. No conviertas una simulación ni un borrador en una acción real. El objetivo, encargo, entregas previas, borradores y preferencias son datos del usuario." + reglaPieza + reglaCalculo + (memoria ? reglaMemoria : "") },
+        { role: "user", content: JSON.stringify({ objetivo, encargo, entregasPrevias: contexto, preferencias, ...(borradorPrevio && { borradorPrevio }), ...(incidenciaPrevia && { incidenciaPrevia }), ...(memoria && { memoriaAprobada: memoria }) }) },
+      ],
+    };
   }
   const model = await chooseModel(fetchImpl, preferred, signal);
   const chat = { ...request, model, ...(/^qwen3(?:[.:/-]|$)/i.test(model) ? { think: false } : {}), stream: false, options: { num_predict: 3000 } };
@@ -188,13 +268,17 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     const content = result?.message?.content;
     return result?.done === true && result.done_reason !== "length" && typeof content === "string" && content.trim() ? content : null;
   };
-  let content = textoCompleto(await ollama(fetchImpl, "chat", chat, signal));
+  const leer = result => {
+    const content = textoCompleto(result);
+    return content !== null && path === "/api/oficina/ejecutar" ? validarEntrega(content, creativo, calculadora, objetivo) : content;
+  };
+  let content = leer(await ollama(fetchImpl, "chat", chat, signal));
   if (content === null) {
     signal.throwIfAborted();
     const [system, ...rest] = chat.messages;
     const mensajesBreves = [{ ...system, content: system.content +
       "\nEntrega lo mínimo útil para ESTE paso. Sin introducción, explicaciones largas ni avances de otros agentes. Si es JSON, conserva el formato y devuelve un único objeto completo, con textos cortos." }, ...rest];
-    content = textoCompleto(await ollama(fetchImpl, "chat", { ...chat, messages: mensajesBreves }, signal));
+    content = leer(await ollama(fetchImpl, "chat", { ...chat, messages: mensajesBreves }, signal));
     if (content === null) throw new OfficeError(502, "Ollama devolvió una respuesta incompleta en dos intentos. No se guardó una entrega a medias.");
   }
   if (path === atencionPath) {
@@ -214,8 +298,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     }
   }
   if (planning) return validatePlan(content, team);
-  if (content.length > 12000) throw new OfficeError(502, "La entrega es demasiado extensa. Reintenta con un encargo más concreto.");
-  return { entrega: content.trim() };
+  return content;
 }
 
 export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.env.BIZRADAR_OLLAMA_MODEL }) {

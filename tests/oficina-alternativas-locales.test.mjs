@@ -25,7 +25,7 @@ test("sin Ollama desde el principio se guarda una web editable sin inventar rese
   assert.ok(job.borradorLocal.reservas);
   const html = exportarWeb(job.borradorLocal.pagina);
   assert.match(html, /Botón pendiente de enlace: Reservar cita/);
-  assert.doesNotMatch(html, /<a href=|<form/);
+  assert.doesNotMatch(html, /<a[^>]*href="(?!#galeria")|<form/);
 });
 
 test("el borrador avanza aunque falle otro agente, y al continuar no se repite Legal", async () => {
@@ -66,3 +66,4 @@ test("no inventa servicios ni añade reservas si se han excluido", () => {
   assert.equal(borrador.pagina.enlace, "");
   assert.match(borrador.pagina.secciones[0].texto, /servicios confirmados/);
 });
+

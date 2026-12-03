@@ -1,3 +1,4 @@
+import { visualDelEncargo } from "./web-media.js";
 import { plantillaPeluqueria, nuevaWeb } from "./editor-web.js";
 
 // Templates are drafts, never answers to review, publishing or modification requests.
@@ -22,7 +23,9 @@ export function borradorWebLocal(objetivo) {
       /\bsalon de belleza\b/.test(texto) ? "Tu salón de belleza" : "Tu peluquería";
     pagina.secciones = [{ tipo: "Servicios", nombre: "Servicios de " + pagina.titulo.slice(3).toLowerCase(), texto: "Añade aquí los servicios confirmados del negocio." }];
   }
+  pagina.visual = visualDelEncargo(objetivo);
   pagina.boton = reservas ? "Reservar cita" : "";
   pagina.enlace = "";
   return { pagina, reservas };
 }
+

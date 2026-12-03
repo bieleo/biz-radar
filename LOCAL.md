@@ -99,3 +99,8 @@ Para ver su estado usa `npm.cmd run buscador:estado`. Para pararlo, `npm.cmd run
 Escribe únicamente un tema que quieras enviar al proveedor de búsqueda. No pegues datos de clientes, contraseñas, contactos ni enlaces internos. Biz Radar no envía automáticamente el encargo completo, el CRM, el cuaderno ni las entregas. No abre enlaces encontrados, no inicia sesión y no envía mensajes.
 
 En **Oficina → Estado de las fuentes → Comprobar fuentes** puedes verificar, por separado, Wikipedia, el servidor de referencia de OpenStreetMap, el censo municipal y SearXNG. El diagnóstico no lee el CRM ni usa datos de tus encargos.
+
+
+### Fotos y diseño visual en el editor web
+
+En **Oficina → Editor web**, una propuesta nueva de peluquería o su plantilla local incluye portada y galería con imágenes ilustrativas generadas para la demo. No son fotos del negocio. Cambia el diseño de portada o sube tus fotos JPG, PNG o WebP en **Imágenes: portada y galería**. En un borrador anterior, el botón de imágenes de peluquería rellena la portada o galería vacías sin sustituir fotos existentes. Añade una descripción a tus fotos, guarda y prueba la vista móvil. Las fotos se optimizan en el navegador; Ollama no las recibe. El HTML descargado incluye las fotos y se abre sin conexión. Nada se publica ni se activa una agenda: el botón de cita solo funciona al configurar un enlace HTTPS válido.

@@ -225,7 +225,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     let base = null;
     if (body.base != null) {
       try {
-        const { enlace: _enlace, ...pagina } = validarWeb(body.base);
+        const { enlace: _enlace, visual: _visual, ...pagina } = validarWeb(body.base, { aceptarVisual: false });
         base = pagina;
       } catch {
         throw new OfficeError(400, "La página actual no tiene un formato válido.");
@@ -234,7 +234,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     request = {
       format: esquemaWeb,
       messages: [
-        { role: "system", content: profile.instrucciones + "\nEn este editor local eres el agente Webs. Devuelve una propuesta completa de página en JSON estructurado; no devuelvas HTML, Markdown ni JavaScript. No puedes navegar, publicar, enviar formularios ni confirmar citas. No inventes precios, direcciones, horarios, testimonios ni contacto. No escribas direcciones web: el usuario configura el destino del botón. Si hay una página base, aplica solo los cambios pedidos y conserva el resto, incluidos los datos confirmados, el orden y el estilo. Mantén la lengua de la página base, o utiliza la solicitada. Usa secciones que aporten contenido concreto, sin rellenar con datos falsos." },
+        { role: "system", content: profile.instrucciones + "\nEn este editor local eres el agente Webs. Devuelve una propuesta completa de página en JSON estructurado; no devuelvas HTML, Markdown ni JavaScript. No puedes navegar, publicar, enviar formularios ni confirmar citas. No inventes precios, direcciones, horarios, testimonios ni contacto. No escribas direcciones web: el usuario configura el destino del botón. Si hay una página base, aplica solo los cambios pedidos y conserva el resto, incluidos los datos confirmados, el orden y el estilo. Incluye disenio: editorial para texto e imagen en paralelo o escaparate para portada panorámica. Conserva el diseño base salvo petición de cambio. El editor maneja las fotos localmente, no inventes enlaces de imágenes. Mantén la lengua de la página base, o utiliza la solicitada. Usa secciones que aporten contenido concreto, sin rellenar con datos falsos." },
         { role: "user", content: JSON.stringify({ objetivo, paginaActual: base }) },
       ],
     };
@@ -299,7 +299,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
   if (path === webPath) {
     try {
       if (content.length > 20000) throw new Error("Propuesta demasiado larga");
-      return { pagina: validarWeb(JSON.parse(content), { propuesta: true }) };
+      return { pagina: validarWeb(JSON.parse(content), { propuesta: true, aceptarVisual: false }) };
     } catch {
       throw new OfficeError(502, "El agente Webs no devolvió una página válida. Tu borrador no ha cambiado.");
     }
@@ -378,3 +378,4 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
     }
   };
 }
+

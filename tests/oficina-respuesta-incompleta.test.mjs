@@ -99,7 +99,8 @@ test("la plantilla se puede editar, pero el botón no navega hasta añadir una U
   const plantilla = validarWeb(plantillaPeluqueria());
   const html = exportarWeb(plantilla);
   assert.match(html, /Botón pendiente de enlace: Reservar cita/);
-  assert.doesNotMatch(html, /<a href=|<form/);
+  assert.doesNotMatch(html, /<a[^>]*href="(?!#galeria")|<form/);
   const enlazada = exportarWeb({ ...plantilla, enlace: "https://example.test/agenda" });
   assert.match(enlazada, /href="https:\/\/example.test\/agenda"/);
 });
+

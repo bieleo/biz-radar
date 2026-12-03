@@ -114,7 +114,7 @@ test("el editor llama al agente Webs con la página actual sin enviar el destino
   const { send, calls } = harness({ chat: { done: true, message: { content: JSON.stringify(tema) } } });
   const result = await send("editor-web", { objetivo: "Mejora la presentación", base: { ...tema, intro: "Anterior", enlace: "https://example.com/citas" } });
   assert.equal(result.status, 200);
-  assert.deepEqual(result.body.pagina, { ...tema, enlace: "" });
+  assert.deepEqual(result.body.pagina, { ...tema, enlace: "", disenio: "editorial", visual: { portada: null, galeria: [] } });
   const chat = calls.at(-1).data;
   assert.ok(chat.format.properties.secciones);
   assert.match(chat.messages[0].content, /aplica solo los cambios pedidos/);

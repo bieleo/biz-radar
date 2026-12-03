@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpRight, CheckCircle2, Loader2, RotateCw, Send } from "lucide-react";
-import { ejecutarEncargo, esCambioDeHistorial, guardarEncargo, leerEncargo, leerHistorial, pedirMotor } from "./encargos.js";
+import { dependenciasPendientes, ejecutarEncargo, esCambioDeHistorial, guardarEncargo, leerEncargo, leerHistorial, pedirMotor } from "./encargos.js";
 import { leerPreferencias } from "@/lib/oficina/preferencias";
 import Pieza from "./Pieza";
 import MemoriaEquipo from "./MemoriaEquipo.jsx";
@@ -71,7 +71,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
   const enCurso = useMemo(() => historial.flatMap(j => {
     if (j.estado !== "ejecutando" && j.estado !== "planificando") return [];
     if (j.id !== activo && !bloqueos.includes("bizradar-oficina-" + j.id)) return [];
-    const pendiente = j.tareas.find(t => !t.entrega);
+    const pendiente = Number.isInteger(j.pasoActivo) ? j.tareas[j.pasoActivo] : j.tareas.find(t => !t.entrega);
     const agente = j.id === activo ? ocupado : j.estado === "planificando" ? "coordinador" : pendiente?.agente;
     return agente ? [{ id: j.id, agente, tarea: agente === "coordinador" ? j.objetivo : pendiente?.encargo ?? j.objetivo }] : [];
   }), [historial, activo, ocupado, bloqueos]);
@@ -107,9 +107,8 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
   const job = historial.find(item => item.id === seleccion) ?? historial[0];
   const nombres = new Map(agentes.map(a => [a.id, a.nombre]));
   const entregadas = job?.tareas.filter(t => t.entrega).length ?? 0;
-  const paso = job?.tareas.findIndex(t => !t.entrega);
-  const pendiente = paso >= 0 ? job.tareas[paso] : null;
-  const agentePendiente = pendiente ? nombres.get(pendiente.agente) ?? pendiente.agente : "Coordinador";
+  const paso = Number.isInteger(job?.pasoActivo) ? job.pasoActivo : job?.tareas.findIndex(t => !t.entrega);
+  const nombreAgente = t => nombres.get(t.agente) ?? t.agente;
   const ejecutando = enCurso.some(j => j.id === job?.id);
   const entregas = historial.flatMap(j => j.tareas.flatMap((t, i) => t.entrega ? [{ id: j.id, tarea: t, indice: i, objetivo: j.objetivo }] : []));
   useEffect(() => {
@@ -260,7 +259,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
       </div>
       {activo === job.id && <p className="mt-1 text-xs text-muted-foreground">Mantén la oficina abierta durante la ejecución. Si sales, podrás continuar desde la última entrega guardada.</p>}
       {job.error && <div role="alert" className="my-3 rounded-xl border border-border bg-muted p-3 text-sm">
-        <p><strong>Paso detenido: {agentePendiente}.</strong> {job.error}</p>
+        <p><strong>No se pudo repartir el encargo.</strong> {job.error}</p>
         {entregadas > 0 && <p className="mt-1">Las entregas anteriores siguen guardadas. No se repetirán al continuar.</p>}
       </div>}
       {job.borradorLocal && job.estado !== "completo" && <section className="my-3 rounded-xl border border-border p-3 text-sm" aria-label="Alternativa local">
@@ -272,15 +271,30 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
         </button>}
       </section>}
       {job.estado !== "completo" && !ejecutando && <button type="button" className={secundario + " mt-3"} disabled={Boolean(activo) || !listo} onClick={() => iniciar(job)}>
-        <RotateCw size={14} aria-hidden="true" />{job.tareas.length ? "Continuar desde el paso pendiente" : "Reintentar planificación"}
+        <RotateCw size={14} aria-hidden="true" />{job.tareas.length ? "Continuar tareas pendientes" : "Reintentar planificación"}
       </button>}
       <ol className="mt-4 space-y-3">
-        {job.tareas.map((tarea, index) => <li key={index} tabIndex={-1} id={"oficina-entrega-" + index} className="scroll-mt-20 rounded-xl border border-border p-3">
+        {job.tareas.map((tarea, index) => {
+          const espera = dependenciasPendientes(job.tareas, index);
+          const trabajando = ejecutando && index === paso;
+          const estado = tarea.entrega ? "Entregado" : trabajando ? "Trabajando" : espera.length ? "En espera" :
+            tarea.parcial ? "Borrador parcial" : tarea.problema ? "Necesita atención" : "Pendiente";
+          return <li key={index} tabIndex={-1} id={"oficina-entrega-" + index} className="scroll-mt-20 rounded-xl border border-border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">{nombres.get(tarea.agente) ?? tarea.agente}</h3>
-            <span className="text-xs text-muted-foreground">{tarea.entrega ? "Entregado" : index === paso && ejecutando ? "Trabajando" : index === paso && job.estado === "bloqueado" ? "Detenido" : "Pendiente"}</span>
+            <span className="text-xs text-muted-foreground">{estado}</span>
           </div>
           <p className="mt-1 break-words text-sm text-muted-foreground">{tarea.encargo}</p>
+          {!tarea.entrega && espera.length > 0 && <p className="mt-2 text-sm">Espera estas entregas: {espera.map(n => `${n}. ${job.tareas[n - 1] ? nombreAgente(job.tareas[n - 1]) : "Tarea anterior"}`).join(", ")}.</p>}
+          {!tarea.entrega && tarea.problema && <div className="my-2 rounded-lg bg-muted p-3 text-sm">
+            <p><strong>Problema:</strong> {tarea.problema}</p>
+            <p><strong>Cómo seguir:</strong> {tarea.siguientePaso}</p>
+          </div>}
+          {!tarea.entrega && tarea.parcial && <details className="mt-2 text-sm">
+            <summary className="cursor-pointer">Ver avance guardado</summary>
+            <Pieza agente={tarea.agente} entrega={tarea.parcial} onEditarWeb={onEditarWeb} />
+            <p className="my-2 whitespace-pre-wrap break-words">{tarea.notas || tarea.parcial}</p>
+          </details>}
           {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} onEditarWeb={onEditarWeb} />}
           {tarea.entrega && <details className="mt-2 text-sm">
             <summary className="w-fit cursor-pointer font-semibold">Ver texto de la entrega <ArrowUpRight size={13} className="inline" aria-hidden="true" /></summary>
@@ -291,7 +305,8 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
               origen:(nombres.get(tarea.agente) ?? tarea.agente)+" · "+job.objetivo.slice(0,65),
             })}>Preparar nota para la memoria</button>
           </details>}
-        </li>)}
+        </li>;
+        })}
       </ol>
     </div>}
   </section>;

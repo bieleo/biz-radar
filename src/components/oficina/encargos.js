@@ -94,6 +94,7 @@ function sugerir(error) {
 // Save each result in isolation; a failure never discards earlier deliveries.
 export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias, memoria = "" }) {
   let job = initial;
+  const datoAdicional = initial.datoAdicional || "";
   async function persistir(changes) {
     signal.throwIfAborted();
     const next = { ...job, ...changes };
@@ -113,7 +114,7 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
     await persistir({ estado: "planificando", pasoActivo: null, error: "" });
     let plan;
     try {
-      const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(memoria && { memoria }) }, signal);
+      const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(datoAdicional && { datoAdicional }), ...(memoria && { memoria }) }, signal);
       if (!Array.isArray(tareas) || !tareas.length || tareas.length > 8 ||
           tareas.some((t, i) => !agentes.has(t?.agente) || typeof t.encargo !== "string" ||
             !t.encargo.trim() || t.encargo.length > 2000 || !dependenciasValidas(t, i))) {
@@ -149,6 +150,7 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
         contexto: contextoPrevio(job.tareas.slice(0, index).filter(t => t.entrega)),
         ...(tarea.parcial && { borradorPrevio: tarea.parcial.slice(0, 2500) }),
         ...(tarea.problema && { incidenciaPrevia: tarea.problema.slice(0, 600) }),
+        ...(datoAdicional && { datoAdicional }),
         ...(memoria && { memoria }),
       }, signal);
       if (typeof problema === "string" && problema.trim() && typeof siguientePaso === "string" && siguientePaso.trim()) {

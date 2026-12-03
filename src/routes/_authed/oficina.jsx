@@ -4,6 +4,7 @@ import Sala from "@/components/oficina/Sala";
 import EstadoMotor from "@/components/oficina/EstadoMotor";
 import CalendarioPruebas from "@/components/oficina/CalendarioPruebas.jsx";
 import Encargos from "@/components/oficina/Encargos.jsx";
+import EditorWeb from "@/components/oficina/EditorWeb.jsx";
 import { LOCAL_MODE } from "@/lib/local/mode";
 import { leerPerfil } from "@/lib/oficina/perfil";
 
@@ -26,6 +27,7 @@ const agentes = [{
 function Oficina() {
   const [seleccion, seleccionar] = useState("coordinador");
   const [ocupados, actualizarOcupados] = useState([]);
+  const [entregaWeb, setEntregaWeb] = useState(null);
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -35,11 +37,13 @@ function Oficina() {
           Escribir al coordinador
         </button>
       </header>
+      <a className="inline-block text-sm font-medium underline" href="#editor-web">Abrir el editor web</a>
       <EstadoMotor />
       <CalendarioPruebas />
-      <Encargos agentes={agentes} onOcupados={actualizarOcupados}>
+      <Encargos agentes={agentes} onOcupados={actualizarOcupados} onEditarWeb={pieza => setEntregaWeb({ pieza })}>
         <Sala agentes={agentes} seleccion={seleccion} onSeleccion={seleccionar} ocupados={ocupados} />
       </Encargos>
+      <EditorWeb entregaWeb={entregaWeb} />
     </div>
   );
 }

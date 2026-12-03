@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { actualizarDemo, buscarCaso, casosAtencion, citaOcupada, claveDemo, horaDemo, leerDemo, maxRespuesta, plantilla, registro } from "../../lib/oficina/atencion-demo.js";
-import { pedirMotor } from "./encargos.js";
+import { MotorNoDisponible, pedirMotor } from "./encargos.js";
 
 const btn = "rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-40";
 export default function BandejaPruebas() {
@@ -58,7 +58,12 @@ export default function BandejaPruebas() {
         setStatus("Borrador propuesto por Ollama. Revísalo; no se ha enviado nada.");
       }
     } catch (e) {
-      if (!c.signal.aborted) setStatus((e?.message || "No se pudo generar el borrador.") + " Puedes probar con la plantilla o escribirlo tú.");
+      if (!c.signal.aborted && e instanceof MotorNoDisponible) {
+        setTexto(plantilla[id]);
+        setStatus("Ollama no respondió. Cargué la plantilla local para que la revises. No se ha enviado nada.");
+      } else if (!c.signal.aborted) {
+        setStatus((e?.message || "No se pudo generar el borrador.") + " Puedes usar la plantilla o escribirlo tú.");
+      }
     } finally {
       flight.current = null;
       if (!c.signal.aborted) setActivo(false);

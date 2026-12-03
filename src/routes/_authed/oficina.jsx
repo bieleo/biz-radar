@@ -47,7 +47,8 @@ function Oficina() {
       <EstadoMotor />
       <BandejaPruebas />
       <CalendarioPruebas />
-      <Encargos agentes={agentes} onOcupados={actualizarOcupados} onEditarWeb={pieza => setEntregaWeb({ pieza })}>
+      <Encargos agentes={agentes} onOcupados={actualizarOcupados} onEditarWeb={pieza => setEntregaWeb({ pieza })}
+        onAbrirBorradorLocal={pagina => setEntregaWeb({ pagina })}>
         <Sala agentes={agentes} seleccion={seleccion} onSeleccion={seleccionar} ocupados={ocupados} />
       </Encargos>
       <Herramientas agentes={agentes} seleccion={seleccion} onSeleccion={seleccionar} onEditarWeb={pieza => setEntregaWeb({ pieza })} />

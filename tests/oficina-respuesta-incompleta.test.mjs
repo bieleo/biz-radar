@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { officeMiddleware } from "../local-office.js";
-import { ejecutarEncargo } from "../src/components/oficina/encargos.js";
+import { ejecutarEncargo, MotorNoDisponible } from "../src/components/oficina/encargos.js";
 import { exportarWeb, plantillaPeluqueria, validarWeb } from "../src/lib/oficina/editor-web.js";
 
 const completo = content => ({ done: true, done_reason: "stop", message: { content } });
@@ -44,7 +44,7 @@ async function oficina(t, respuestas) {
       method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(payload), signal,
     });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.error);
+    if (!r.ok) throw new MotorNoDisponible(data.error);
     return data;
   };
   return { solicitar, llamadas };
@@ -78,6 +78,8 @@ test("si se corta dos veces, no entrega contenido parcial y se puede continuar",
   assert.match(detenido.error, /respuesta incompleta en dos intentos/);
   assert.equal(detenido.tareas[0].entrega, tareaLegal.entrega);
   assert.equal(detenido.tareas[1].entrega, "");
+  assert.equal(detenido.borradorLocal.pagina.boton, "Reservar cita");
+  assert.equal(detenido.borradorLocal.pagina.enlace, "");
   assert.equal(llamadas.length, 2);
   const reparado = await continuar(solicitar, detenido);
   assert.equal(reparado.estado, "completo", reparado.error);

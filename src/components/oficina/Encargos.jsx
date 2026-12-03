@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpRight, CheckCircle2, Loader2, RotateCw, Send } from "lucide-react";
 import { dependenciasPendientes, ejecutarEncargo, esCambioDeHistorial, guardarEncargo, leerEncargo, leerHistorial, pedirMotor } from "./encargos.js";
+import { consultaPublicaValida, consultaSolicitada, fuentesValidas, maxConsultaPublica } from "../../lib/oficina/consulta-publica.js";
 import { leerPreferencias } from "@/lib/oficina/preferencias";
 import Pieza from "./Pieza";
 import MemoriaEquipo from "./MemoriaEquipo.jsx";
@@ -33,6 +34,8 @@ function tituloEstado(job, activo) {
 
 export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorradorLocal, children }) {
   const [objetivo, setObjetivo] = useState("");
+  const [consultaNueva, setConsultaNueva] = useState("");
+  const [consultasPendientes, setConsultasPendientes] = useState({});
   const [ambito,setAmbito] = useState("");
   const [memoria,setMemoria] = useState(null);
   const [aprendizaje,setAprendizaje] = useState(null);
@@ -130,7 +133,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
     setMemoria(next);
   }
 
-  async function iniciar(original, datoNuevo) {
+  async function iniciar(original, datoNuevo, consultaNuevaPendiente) {
     if (peticion.current) return;
     const controller = new AbortController();
     peticion.current = controller;
@@ -143,7 +146,14 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
         if (previo?.estado === "completo") return;
         let primeraEscritura = true;
         const anterior = previo ?? original;
-        const encargo = datoNuevo !== undefined ? { ...anterior, datoAdicional: datoNuevo.trim() } : anterior;
+        const tema = consultaNuevaPendiente?.trim() ? consultaPublicaValida(consultaNuevaPendiente.trim()) : "";
+        if (consultaNuevaPendiente?.trim() && !tema) throw new Error("Usa solo un tema breve y público, sin contactos, claves ni enlaces.");
+        const encargo = {
+          ...anterior,
+          ...(datoNuevo !== undefined && { datoAdicional: datoNuevo.trim() }),
+          ...(consultaNuevaPendiente !== undefined && { consultaPublica: tema }),
+          ...(consultaNuevaPendiente !== undefined && tema !== anterior.consultaPublica && { investigacion: null, errorBusqueda: "" }),
+        };
         let notas = "";
         if (encargo.cuaderno) {
           const actual = leerMemoria(storage);
@@ -159,7 +169,12 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
             setHistorial(actual => [item, ...actual.filter(v => v.id !== item.id)].sort((a, b) => b.creado - a.creado));
             if (primeraEscritura) {
               setSeleccion(item.id);
-              if (!previo) { setObjetivo(""); setAmbito(""); }
+              if (!previo) { setObjetivo(""); setAmbito(""); setConsultaNueva(""); }
+              if (consultaNuevaPendiente !== undefined) setConsultasPendientes(actual => {
+                const next = { ...actual };
+                delete next[item.id];
+                return next;
+              });
               if (datoNuevo !== undefined) setDatoPendiente(actual => {
                 const next = { ...actual };
                 delete next[item.id];
@@ -197,9 +212,12 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
     if (!texto || !listo || peticion.current) return;
     const cuaderno = memoria?.cuadernos.find(c=>c.id === ambito);
     if (ambito && !cuaderno) { setAviso("Selecciona un cuaderno disponible o elige Sin memoria."); return; }
-    const previo = historial.find(item => item.objetivo === texto && (item.cuaderno ?? "") === ambito && item.estado !== "completo");
+    const tema = consultaNueva.trim() ? consultaPublicaValida(consultaNueva.trim()) : consultaSolicitada(texto);
+    if (consultaNueva.trim() && !tema) { setAviso("Usa solo un tema breve y público, sin contactos, claves ni enlaces."); return; }
+    const previo = historial.find(item => item.objetivo === texto && (item.cuaderno ?? "") === ambito &&
+      (item.consultaPublica ?? consultaSolicitada(item.objetivo)) === tema && item.estado !== "completo");
     iniciar(previo ?? { id: crypto.randomUUID(), objetivo: texto, creado: Date.now(), tareas: [], estado: "planificando",
-      cuaderno:cuaderno?.id ?? "", nombreCuaderno:cuaderno?.nombre ?? "" });
+      cuaderno:cuaderno?.id ?? "", nombreCuaderno:cuaderno?.nombre ?? "", consultaPublica: tema });
   }
 
   return <section className="space-y-4" aria-label="Encargos y entregas">
@@ -234,6 +252,10 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
       <textarea id="oficina-objetivo" value={objetivo} onChange={event => setObjetivo(event.target.value)} maxLength={4000}
         placeholder="Por ejemplo: Muéstrame los negocios del CRM."
         rows={3} className="mt-3 block w-full resize-y rounded-xl border border-input bg-background p-3 text-sm focus-visible:outline-ring" />
+      <label htmlFor="oficina-consulta-publica" className="mt-3 block text-sm font-medium">Tema público para buscar si falla Ollama (opcional)</label>
+      <input id="oficina-consulta-publica" aria-describedby="oficina-privacidad-busqueda" className="mt-1 block w-full rounded-lg border border-input bg-background p-2 text-sm"
+        value={consultaNueva} disabled={Boolean(activo)} maxLength={maxConsultaPublica} onChange={e => setConsultaNueva(e.target.value)} placeholder="Ejemplo: gestión de citas para peluquerías" />
+      <p id="oficina-privacidad-busqueda" className="mt-1 text-xs text-muted-foreground">Solo este tema, o una línea «Busca en internet: …», se envía al buscador. No incluyas datos privados.</p>
       <label htmlFor="oficina-ambito" className="mt-3 block text-sm font-medium">Memoria que usará este encargo</label>
       <select id="oficina-ambito" className="mt-1 rounded-lg border border-input bg-background p-2 text-sm" value={ambito}
         disabled={Boolean(activo) || !memoria} onChange={e=>setAmbito(e.target.value)}>
@@ -277,14 +299,31 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
           Abrir borrador local en el editor
         </button>}
       </section>}
+      {activo === job.id && job.buscandoFuentes && <p role="status" className="mt-2 text-sm">Buscando fuentes públicas de respaldo…</p>}
+      {job.errorBusqueda && <p role="alert" className="my-2 text-sm">{job.errorBusqueda}</p>}
+      {job.investigacion && <section className="my-3 rounded-xl border border-border p-3 text-sm" aria-label="Fuentes públicas de respaldo">
+        <h3 className="font-semibold">Fuentes públicas de respaldo · {job.investigacion.proveedor}</h3>
+        <p>Consulta: {job.investigacion.consulta}. Son referencias para revisar, no una tarea completada.</p>
+        {job.investigacion.aviso && <p>{job.investigacion.aviso}</p>}
+        {fuentesValidas(job.investigacion.fuentes).length ? <ul className="mt-2 list-disc pl-5">
+          {fuentesValidas(job.investigacion.fuentes).map(f => <li key={f.url}>
+            <a className="underline" href={f.url} target="_blank" rel="noopener noreferrer">{f.titulo}</a>
+          </li>)}
+        </ul> : <p>No se encontraron enlaces para este tema. Prueba con un tema más concreto.</p>}
+      </section>}
       {job.estado === "bloqueado" && !ejecutando && <div className="mt-3">
         <label htmlFor="oficina-dato-pendiente" className="block text-sm font-medium">Añadir un dato para continuar (opcional)</label>
         <textarea id="oficina-dato-pendiente" maxLength={1000} rows={2} className="mt-1 block w-full rounded-lg border border-input bg-background p-2 text-sm"
           value={datoPendiente[job.id] ?? job.datoAdicional ?? ""} disabled={Boolean(activo)}
           onChange={e => setDatoPendiente(v => ({ ...v, [job.id]: e.target.value }))}
           placeholder="Por ejemplo: el barrio es Sants. No pegues claves ni contraseñas." />
+        <label htmlFor="oficina-consulta-pendiente" className="mt-2 block text-sm font-medium">Tema público de respaldo (opcional)</label>
+        <input id="oficina-consulta-pendiente" maxLength={maxConsultaPublica} disabled={Boolean(activo)}
+          className="mt-1 block w-full rounded-lg border border-input bg-background p-2 text-sm"
+          value={consultasPendientes[job.id] ?? job.consultaPublica ?? consultaSolicitada(job.objetivo)}
+          onChange={e => setConsultasPendientes(v => ({ ...v, [job.id]: e.target.value }))} placeholder="Solo este tema se envía al buscador" />
       </div>}
-      {job.estado !== "completo" && !ejecutando && <button type="button" className={secundario + " mt-3"} disabled={Boolean(activo) || !listo} onClick={() => iniciar(job, datoPendiente[job.id] ?? job.datoAdicional ?? "")}>
+      {job.estado !== "completo" && !ejecutando && <button type="button" className={secundario + " mt-3"} disabled={Boolean(activo) || !listo} onClick={() => iniciar(job, datoPendiente[job.id] ?? job.datoAdicional ?? "", consultasPendientes[job.id])}>
         <RotateCw size={14} aria-hidden="true" />{job.tareas.length ? "Continuar tareas pendientes" : "Reintentar planificación"}
       </button>}
       <ol className="mt-4 space-y-3">

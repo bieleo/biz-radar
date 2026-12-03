@@ -14,7 +14,7 @@ chunk.write("tEXt", 4);
 texto.copy(chunk, 8);
 const conMeta = Buffer.concat([png.subarray(0, -12), chunk, png.subarray(-12)]);
 
-function harness({ picture, promptId = id, stop = false, historial = false, responsePng = conMeta } = {}) {
+function harness({ picture, promptId = id, stop = false, historial = false, responsePng = conMeta, modelo = checkpoint, configuracion = checkpoint } = {}) {
   const calls = [];
   let workflow, repetido = false;
   function requestImpl(options, callback) {
@@ -27,7 +27,7 @@ function harness({ picture, promptId = id, stop = false, historial = false, resp
           return;
         }
         let statusCode = 200, data, headers = { "content-type": "application/json" };
-        if (options.path === "/models/checkpoints") data = stop === "missing" ? [] : [checkpoint];
+        if (options.path === "/models/checkpoints") data = stop === "missing" ? [] : [modelo];
         if (options.path === "/prompt") {
           workflow = JSON.parse(body).prompt;
           if (stop === "redirect") { statusCode = 307; headers.location = "https://example.test/"; }
@@ -52,11 +52,11 @@ function harness({ picture, promptId = id, stop = false, historial = false, resp
     };
     return req;
   }
-  return { calls, engine: createImageEngine({ checkpoint, requestImpl, pollMs: 1, maxWaitMs: historial ? 35 : 1000 }) };
+  return { calls, engine: createImageEngine({ checkpoint: configuracion, requestImpl, pollMs: 1, maxWaitMs: historial ? 35 : 1000 }) };
 }
 
-test("sin configuración o con ruta remota no hace peticiones", async () => {
-  for (const bad of ["", "../sdxl.safetensors", "https://example.test/sd-xl.safetensors", "modelo.ckpt"]) {
+test("una configuración inválida no hace peticiones", async () => {
+  for (const bad of ["../sdxl.safetensors", "https://example.test/sd-xl.safetensors", "modelo.ckpt"]) {
     const engine = createImageEngine({ checkpoint: bad, requestImpl: () => assert.fail("No debe abrir una conexión.") });
     assert.equal((await engine.status()).disponible, false);
     await assert.rejects(engine.generate({ prompt: "salón" }), { statusCode: 503 });
@@ -121,4 +121,15 @@ test("una sola generación en curso; abortar la espera no cancela la cola genera
 test("espera limitada si el motor no acaba", async () => {
   const { engine } = harness({ historial: true });
   await assert.rejects(engine.generate({ prompt: "Portada" }), { statusCode: 504 });
+});
+
+test("reconoce el modelo SDXL estándar sin variable de entorno", async () => {
+  const modelo = "sd_xl_base_1.0.safetensors";
+  const { engine, calls } = harness({ modelo, configuracion: "" });
+  assert.equal((await engine.status()).disponible, true);
+  assert.deepEqual(await engine.generate({ prompt: "salón" }), png);
+  const enviado = calls.find(c => c.path === "/prompt").body.prompt;
+  assert.equal(enviado["4"].inputs.ckpt_name, modelo);
+  const sinModelo = harness({ modelo, configuracion: "", stop: "missing" });
+  assert.match((await sinModelo.engine.status()).mensaje, /sd_xl_base_1\.0\.safetensors/);
 });

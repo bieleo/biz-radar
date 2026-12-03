@@ -2,8 +2,9 @@ import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { officeMiddleware } from "./local-office.js";
+import { googleCalendarMiddleware } from "./local-calendar.js";
 
 // Never build or publish the personal mode. It has no multi-user authentication.
 export default defineConfig(({ command, mode }) => {
@@ -14,6 +15,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       { name: "bizradar-oficina-local", configureServer(server) {
         server.middlewares.use(officeMiddleware({ root: server.config.root }));
+        const env = loadEnv(mode, server.config.root, "BIZRADAR_");
+        server.middlewares.use(googleCalendarMiddleware({ env }));
       } },
       { name: "bizradar-local-health", configureServer(server) {
         server.middlewares.use((req, res, next) => {

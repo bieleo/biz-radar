@@ -24,3 +24,24 @@ En el menú local, abre **Oficina de agentes**. Selecciona un puesto para consul
 Mantén la oficina abierta durante la ejecución. El historial y las preferencias se guardan en este navegador. Tras cerrar o recargar, abre el encargo y continúa desde el primer paso pendiente. El coordinador distribuye el trabajo y cada especialista recibe las entregas previas. En las tareas creativas compatibles puedes descargar un cartel PNG, un vídeo de texto animado sin audio o una página HTML. El acceso a cuentas de clientes, la consulta de fuentes externas y la publicación de campañas quedan fuera de este motor local.
 
 `npm.cmd run test:local` comprueba el adaptador de datos con un KV simulado, sin instalar librerías externas. Antes de fusionar, verificar instalación, inicio, búsqueda, guardado, recarga/reinicio, CRM, propuestas y auditoría manual en un navegador. El despliegue online necesita autenticación y almacenamiento aislado; no se puede usar el modo local como servidor público.
+
+### Google Calendar: prueba privada en la Oficina
+
+El panel comprueba una agenda y permite crear manualmente un único **tipo de cita ficticia**: 30 minutos, sin personas invitadas, recordatorios ni datos de clientes. No habilita reservas desde el chat ni abre un formulario público.
+
+1. En [Google Calendar](https://calendar.google.com/), crea un calendario secundario privado con el nombre exacto **Biz Radar · Pruebas**. En sus ajustes, copia su identificador de integración (acabado en `@group.calendar.google.com`).
+2. En un proyecto de [Google Cloud](https://console.cloud.google.com/), activa [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com). Crea una cuenta de servicio dedicada **sin rol de IAM para el proyecto ni delegación de dominio**. En los ajustes del calendario de pruebas, comparte solo esa agenda con el correo `…@….iam.gserviceaccount.com`, con permiso para **hacer cambios en eventos**, no para gestionar permisos. No compartas tu calendario personal.
+3. En la cuenta de servicio, crea una clave JSON y guárdala **fuera de la carpeta de Biz Radar**, en una carpeta privada que no se sincronice. No pegues la clave ni el archivo en un chat o en Git. La política de algunas organizaciones bloquea la creación de claves o compartir con cuentas externas; no desactives esa política.
+4. En la carpeta de Biz Radar, crea el archivo local ignorado por Git **.env.biz-local.local** con estos dos ajustes. Sustituye los ejemplos por tus datos. La ruta debe ser absoluta; en Windows puedes escribirla con barras hacia delante.
+
+```dotenv
+BIZRADAR_TEST_CALENDAR_ID=identificador@group.calendar.google.com
+BIZRADAR_GOOGLE_KEY_FILE="C:/Users/TU_USUARIO/AppData/Local/BizRadarSecrets/calendar.json"
+```
+
+5. Reinicia Biz Radar. En **Oficina de agentes → Google Calendar de pruebas**, pulsa **Comprobar acceso**, elige una franja libre y pulsa **Crear cita ficticia**. Comprueba en Google Calendar que aparece una vez. Si reintentas con la **misma fecha y hora**, se comprueba si el evento ya existe antes de intentar crear otro. Si hubo un corte, no cambies de franja sin revisar primero la agenda.
+6. Para desconectar, quita el permiso de esa cuenta en la agenda, elimina la clave de la cuenta en Google Cloud, borra la copia local y retira los dos ajustes. Puedes eliminar la cita ficticia desde Google Calendar.
+
+El diagnóstico por sí solo comprueba lectura, no escritura. La exclusión de escrituras simultáneas solo cubre este proceso local; un cambio manual en Google Calendar sigue pudiendo ocurrir después de consultar la disponibilidad. El piloto público con bandeja y reservas de clientes no está habilitado.
+
+Referencias: [cuenta de servicio](https://developers.google.com/identity/protocols/oauth2/service-account?hl=es), [permisos de Calendar](https://developers.google.com/workspace/calendar/api/concepts/sharing).

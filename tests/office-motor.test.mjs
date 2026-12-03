@@ -8,6 +8,7 @@ import { officeMiddleware } from "../local-office.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const tarea = { agente: "comercial", encargo: "Redacta una propuesta de captación." };
+const entregaCompleta = entrega => JSON.stringify({ entrega, problema: "", siguientePaso: "" });
 const objetivo = "Prepara una campaña para un salón.";
 
 function harness(responses = {}) {
@@ -67,12 +68,12 @@ test("el diagnóstico verifica el modelo sin generar texto y solo acepta consult
 });
 
 test("la ejecución incluye el perfil real, preferencias y aportaciones anteriores en sus roles", async () => {
-  const { send, calls } = harness({ chat: { done: true, message: { content: "Propuesta para el salón" } } });
+  const { send, calls } = harness({ chat: { done: true, message: { content: entregaCompleta("Propuesta para el salón") } } });
   const body = { objetivo, ...tarea, contexto: "Oferta aprobada", preferencias: "Usa un tono cercano." };
   assert.deepEqual(await send("ejecutar", body), { status: 200, body: { entrega: "Propuesta para el salón" } });
   const [system, user] = calls.at(-1).data.messages;
   assert.match(system.content, /ficha del negocio/);
-  assert.match(system.content, /Nunca afirmes haber accedido al CRM/);
+  assert.match(system.content, /Nunca afirmes que has consultado CRM/);
   assert.equal(user.role, "user");
   assert.equal(JSON.parse(user.content).preferencias, body.preferencias);
   assert.equal(JSON.parse(user.content).entregasPrevias, body.contexto);
@@ -156,11 +157,34 @@ test("el coordinador y especialistas reciben memoria aprobada solo en el encargo
   const p = harness();
   assert.equal((await p.send("plan",{objetivo,memoria})).status,200);
   assert.equal(JSON.parse(p.calls.at(-1).data.messages[1].content).memoriaAprobada,memoria);
-  const c = harness({ chat:{done:true,message:{content:"Una propuesta"}} });
+  const c = harness({ chat:{done:true,message:{content:entregaCompleta("Una propuesta")}} });
   assert.equal((await c.send("ejecutar",{objetivo,...tarea,contexto:"Trabajo previo",memoria})).status,200);
   const [sys,usr] = c.calls.at(-1).data.messages;
   assert.match(sys.content,/notas aprobadas como referencia/);
   assert.equal(JSON.parse(usr.content).entregasPrevias,"Trabajo previo");
   assert.equal(JSON.parse(usr.content).memoriaAprobada,memoria);
   assert.equal((await c.send("plan",{objetivo,memoria:"x".repeat(3501)})).status,400);
+});
+
+test("el motor valida las dependencias y distingue el trabajo parcial de una entrega", async () => {
+  const independiente = { ...tarea, dependeDe: [] };
+  const espera = { agente: "legal", encargo: "Revisar el borrador", dependeDe: [1] };
+  const p = harness({ chat: { done: true, message: { content: JSON.stringify({ tareas: [independiente, espera] }) } } });
+  assert.deepEqual((await p.send("plan",{objetivo})).body.tareas,[independiente, espera]);
+  const invalido = harness({ chat: { done: true, message: { content: JSON.stringify({ tareas: [{ ...independiente, dependeDe: [1] }] }) } } });
+  assert.equal((await invalido.send("plan",{objetivo})).status,502);
+  const parcial = { entrega: "Borrador comercial listo", problema: "Falta el precio aprobado.", siguientePaso: "Confirma el precio del servicio." };
+  const a = harness({ chat: { done: true, message: { content: JSON.stringify(parcial) } } });
+  assert.deepEqual((await a.send("ejecutar",{objetivo,...tarea,contexto:""})).body,parcial);
+});
+
+test("Comercial puede ejecutar su calculadora, sin inventar cifras ni llamar herramientas de otro agente", async () => {
+  const salida = { entrega: "", problema: "", siguientePaso: "", calculo: { alta: 120, mensual: 50, meses: 3 } };
+  const encargo = { ...tarea, contexto: "", objetivo: "Calcula: alta 120 €, mensual 50 € durante 3 meses." };
+  const m = harness({ chat: { done: true, message: { content: JSON.stringify(salida) } } });
+  assert.match((await m.send("ejecutar", encargo)).body.entrega, /Total de 3 meses: 270 €/);
+  const falta = await m.send("ejecutar", { ...encargo, objetivo: "Instalación 120 € y mensualidad de 50 €." });
+  assert.match(falta.body.problema,/cifras explícitas/);
+  assert.equal(falta.body.entrega,"");
+  assert.equal((await m.send("ejecutar", { ...encargo, agente: "legal" })).status,502);
 });

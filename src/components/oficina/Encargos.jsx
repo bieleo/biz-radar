@@ -23,7 +23,7 @@ function descargar(tarea, index) {
 }
 
 function tituloEstado(job, activo) {
-  if (job.estado === "completo") return "Completado";
+  if (job.estado === "completo") return "Turnos terminados";
   if (job.estado === "bloqueado") return "Necesita atención";
   if (!activo) return "Por continuar";
   return job.estado === "planificando" ? "Asignando tareas" : "En curso";
@@ -175,6 +175,7 @@ export default function Encargos({ agentes, onOcupados, children }) {
       </section>
       <section className={card} aria-labelledby="oficina-entregas-listas">
         <h2 id="oficina-entregas-listas" className="text-lg font-semibold">Entregas listas ({entregas.length})</h2>
+        <p className="mt-1 text-xs text-muted-foreground">Una entrega puede ser un borrador. No confirma reservas, publicaciones ni envíos externos.</p>
         {entregas.length ? <>
           <ul className="mt-2 space-y-2">{(verTodas ? entregas : entregas.slice(0, 3)).map(e => <li key={e.id + "-" + e.indice}>
             <button type="button" className="text-left text-sm hover:underline" onClick={() => {

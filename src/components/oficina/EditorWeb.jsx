@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { enlaceWeb, exportarWeb, guardarVersion, limiteVersiones, limites, nuevaWeb, plantillaPeluqueria, temas, tipos, validarWeb } from "../../lib/oficina/editor-web.js";
+import { disenios, fotoDesdeArchivo, fuenteFoto, maxFotos, visualDelEncargo, visualSalon, visualVacio } from "../../lib/oficina/web-media.js";
 import { MotorNoDisponible, pedirMotor } from "./encargos.js";
 import { borradorWebLocal } from "../../lib/oficina/alternativas-locales.js";
 
@@ -31,6 +32,24 @@ export function leerPaginaWebGuardada(storage) {
   return pagina;
 }
 
+function Foto({ foto, label, onFoto, onArchivo }) {
+  const id = useId();
+  return <div className="space-y-2 rounded-lg border border-border p-3">
+    {foto && <img className="h-28 w-full rounded-md object-cover" src={fuenteFoto(foto)} alt={foto.alt} />}
+    <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+    <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="block w-full text-sm" onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = "";
+      if (file) void onArchivo(file, onFoto);
+    }} />
+    {foto && <>
+      {foto.id && <p className="text-xs text-muted-foreground">Imagen ilustrativa, no es una foto del negocio.</p>}
+      <Campo label={"Descripción: " + label} value={foto.alt} onChange={alt => onFoto({ ...foto, alt })} max={140} />
+      <button type="button" className={button} onClick={() => onFoto(null)}>Quitar {label.toLowerCase()}</button>
+    </>}
+  </div>;
+}
+
 function Campo({ label, value, onChange, max, multiline = false, placeholder }) {
   const id = useId();
   const Tag = multiline ? "textarea" : "input";
@@ -48,6 +67,7 @@ export default function EditorWeb({ entregaWeb }) {
   const [peticion, setPeticion] = useState("");
   const [modo, setModo] = useState("crear");
   const [movil, setMovil] = useState(false);
+  const [cargandoFoto, setCargandoFoto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const llamada = useRef(null);
@@ -66,10 +86,10 @@ export default function EditorWeb({ entregaWeb }) {
   }, []);
   const guardado = data?.proyectos.find(p => p.id === data.activo);
   const sucio = Boolean(guardado && JSON.stringify(guardado.pagina) !== JSON.stringify(pagina));
-  const bloqueado = ocupado || !data || Boolean(propuesta);
+  const bloqueado = ocupado || cargandoFoto || !data || Boolean(propuesta);
 
   useEffect(() => {
-    if (!entregaWeb || !data || ocupado || entregaWeb === ultimaEntrega.current) return;
+    if (!entregaWeb || !data || ocupado || cargandoFoto || entregaWeb === ultimaEntrega.current) return;
     ultimaEntrega.current = entregaWeb;
     if (entregaWeb.pagina) {
       setPropuesta(validarWeb(entregaWeb.pagina, { propuesta: true }));
@@ -77,11 +97,12 @@ export default function EditorWeb({ entregaWeb }) {
     } else {
       const p = entregaWeb.pieza;
       setPropuesta({ ...nuevaWeb(), titulo: p.titulo, boton: p.llamada ?? "",
+        visual: visualDelEncargo([entregaWeb.objetivo, p.titulo].filter(Boolean).join(" ")),
         secciones: p.bloques.map(b => ({ tipo: "Texto libre", nombre: b.titulo, texto: b.texto })) });
       setMensaje("Entrega abierta para revisión. Tu página actual no se ha cambiado.");
     }
     editor.current?.scrollIntoView?.({ block: "start" });
-  }, [entregaWeb, data, ocupado]);
+  }, [entregaWeb, data, ocupado, cargandoFoto]);
 
   function persistir(next, texto) {
     try {
@@ -93,7 +114,7 @@ export default function EditorWeb({ entregaWeb }) {
       setData(next);
       setMensaje(texto);
       return true;
-    } catch (e) { setMensaje(e.message || "No se pudo guardar en este navegador."); return false; }
+    } catch (e) { setMensaje(e.name === "QuotaExceededError" ? "No queda espacio para guardar más fotos en este navegador. Descarga el HTML para conservar la web con sus imágenes." : e.message || "No se pudo guardar en este navegador."); return false; }
   }
 
   function guardar(version, texto) {
@@ -112,6 +133,24 @@ export default function EditorWeb({ entregaWeb }) {
     }
   }
   function campo(name, value) { setPagina(p => ({ ...p, [name]: value })); }
+  function asignarFoto(indice, foto) {
+    setPagina(p => {
+      const galeria = [...p.visual.galeria];
+      if (indice === null) return { ...p, visual: { ...p.visual, portada: foto } };
+      if (!foto) galeria.splice(indice, 1);
+      else if (indice < maxFotos) galeria[indice] = foto;
+      return { ...p, visual: { ...p.visual, galeria } };
+    });
+  }
+  async function cargarFoto(archivo, asignar) {
+    setCargandoFoto(true);
+    try {
+      asignar(await fotoDesdeArchivo(archivo));
+      setMensaje("Foto añadida a la vista previa. Guarda los cambios cuando termines.");
+    } catch (e) {
+      setMensaje(e.message || "No se pudo abrir la imagen.");
+    } finally { setCargandoFoto(false); }
+  }
   function seccion(i, name, value) {
     setPagina(p => ({ ...p, secciones: p.secciones.map((s, j) => i === j
       ? { ...s, ...(name === "tipo" && s.nombre === s.tipo ? { nombre: value } : {}), [name]: value } : s) }));
@@ -133,9 +172,14 @@ export default function EditorWeb({ entregaWeb }) {
     setOcupado(true);
     setMensaje("");
     try {
-      const result = await pedirMotor("editor-web", { objetivo: peticion, base: modo === "modificar" ? { ...pagina, enlace: "" } : null }, abort.signal);
+      const base = modo === "modificar" ? { ...pagina, enlace: "", visual: visualVacio() } : null;
+      const result = await pedirMotor("editor-web", { objetivo: peticion, base }, abort.signal);
       if (!abort.signal.aborted) {
-        setPropuesta({ ...validarWeb(result.pagina, { propuesta: true }), enlace: modo === "modificar" ? pagina.enlace : "" });
+        setPropuesta({
+          ...validarWeb(result.pagina, { propuesta: true, aceptarVisual: false }),
+          enlace: modo === "modificar" ? pagina.enlace : "",
+          visual: modo === "modificar" ? pagina.visual : visualDelEncargo(peticion + " " + result.pagina.titulo),
+        });
         setMensaje("Propuesta lista. Compara las versiones antes de aplicarla.");
       }
     } catch (error) {
@@ -182,7 +226,7 @@ export default function EditorWeb({ entregaWeb }) {
   return <section ref={editor} id="editor-web" className="space-y-4 rounded-2xl border border-border bg-card p-4" aria-labelledby="editor-web-titulo">
     <header>
       <h2 id="editor-web-titulo" className="text-xl font-semibold">Editor web · Agente Webs</h2>
-      <p className="text-sm text-muted-foreground">Crea con Ollama o edita a mano. Los borradores se guardan en este navegador. Nada se publica.</p>
+      <p className="text-sm text-muted-foreground">Crea con Webs o edita a mano. Añade fotos y revisa cómo queda en el móvil. Todo se guarda en este navegador; no se publica nada.</p>
     </header>
     {data && <>
       <div className="flex flex-wrap items-end gap-3">
@@ -225,6 +269,27 @@ export default function EditorWeb({ entregaWeb }) {
                 {Object.entries(temas).map(([id,t]) => <option key={id} value={id}>{t.nombre}</option>)}
               </select>
             </label>
+            <label className="block text-sm">Diseño de portada
+              <select className={control} value={pagina.disenio} onChange={e => campo("disenio", e.target.value)}>
+                {Object.entries(disenios).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+              </select>
+            </label>
+            <details className="space-y-3 rounded-lg border border-border p-3" open>
+              <summary className="cursor-pointer font-semibold">Imágenes: portada y galería</summary>
+              <p className="text-sm text-muted-foreground">Usa fotos propias o autorizadas. Las fotos se incluyen en el HTML y no se envían a Ollama.</p>
+              <button type="button" className={button} onClick={() => setPagina(p => {
+                const demo = visualSalon({ manicura: true });
+                return { ...p, visual: {
+                  portada: p.visual.portada ?? demo.portada,
+                  galeria: p.visual.galeria.length ? p.visual.galeria : demo.galeria,
+                } };
+              })}>Rellenar espacios vacíos con imágenes de peluquería</button>
+              <Foto foto={pagina.visual.portada} label="Foto de portada" onFoto={v => asignarFoto(null, v)} onArchivo={cargarFoto} />
+              {pagina.visual.galeria.map((foto, i) => <Foto key={i} foto={foto} label={"Foto de galería " + (i + 1)}
+                onFoto={v => asignarFoto(i, v)} onArchivo={cargarFoto} />)}
+              {pagina.visual.galeria.length < maxFotos && <Foto label="Añadir foto a la galería"
+                onFoto={v => asignarFoto(pagina.visual.galeria.length, v)} onArchivo={cargarFoto} />}
+            </details>
             <Campo label="Texto del botón" value={pagina.boton} onChange={v => campo("boton", v)} max={limites.boton} />
             <Campo label="Enlace del botón (HTTPS, opcional)" value={pagina.enlace} onChange={v => campo("enlace", v)} max={limites.enlace} />
             {pagina.enlace && !enlaceWeb(pagina.enlace) && <small role="status">El enlace no es válido y no se incluirá.</small>}
@@ -260,6 +325,7 @@ export default function EditorWeb({ entregaWeb }) {
         </li>)}</ol>
       </details>}
     </>}
-    <p role="status" className="text-sm">{ocupado ? "El agente Webs está preparando la propuesta…" : mensaje}</p>
+    <p role="status" className="text-sm">{cargandoFoto ? "Preparando la foto para guardarla sin subirla…" : ocupado ? "El agente Webs está preparando la propuesta…" : mensaje}</p>
   </section>;
 }
+

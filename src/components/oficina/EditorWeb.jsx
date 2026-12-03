@@ -1,3 +1,4 @@
+import { aplicarImagenesWeb, describirVisualWeb, prepararImagenesWeb, quiereImagenesWeb } from "../../lib/oficina/imagenes-web.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { enlaceWeb, exportarWeb, guardarVersion, limiteVersiones, limites, nuevaWeb, plantillaPeluqueria, temas, tipos, validarWeb } from "../../lib/oficina/editor-web.js";
 import { disenios, fotoDesdeArchivo, fuenteFoto, maxFotos, visualDelEncargo, visualSalon, visualVacio } from "../../lib/oficina/web-media.js";
@@ -43,7 +44,7 @@ function Foto({ foto, label, onFoto, onArchivo }) {
       if (file) void onArchivo(file, onFoto);
     }} />
     {foto && <>
-      {foto.id && <p className="text-xs text-muted-foreground">Imagen ilustrativa, no es una foto del negocio.</p>}
+      {(foto.id || foto.generada) && <p className="text-xs text-muted-foreground">Imagen ilustrativa, no es una foto del negocio.</p>}
       <Campo label={"Descripción: " + label} value={foto.alt} onChange={alt => onFoto({ ...foto, alt })} max={140} />
       <button type="button" className={button} onClick={() => onFoto(null)}>Quitar {label.toLowerCase()}</button>
     </>}
@@ -97,7 +98,7 @@ export default function EditorWeb({ entregaWeb }) {
     } else {
       const p = entregaWeb.pieza;
       setPropuesta({ ...nuevaWeb(), titulo: p.titulo, boton: p.llamada ?? "",
-        visual: visualDelEncargo([entregaWeb.objetivo, p.titulo].filter(Boolean).join(" ")),
+        visual: aplicarImagenesWeb(visualDelEncargo([entregaWeb.objetivo, p.titulo].filter(Boolean).join(" ")), entregaWeb.visual),
         secciones: p.bloques.map(b => ({ tipo: "Texto libre", nombre: b.titulo, texto: b.texto })) });
       setMensaje("Entrega abierta para revisión. Tu página actual no se ha cambiado.");
     }
@@ -171,23 +172,32 @@ export default function EditorWeb({ entregaWeb }) {
     llamada.current = abort;
     setOcupado(true);
     setMensaje("");
+    let imagenes;
     try {
+      if (modo === "crear" && quiereImagenesWeb(peticion, { editor: true })) {
+        setMensaje("Imágenes está preparando la portada y la galería antes de pasar a Webs…");
+        imagenes = await prepararImagenesWeb(peticion, abort.signal);
+        setMensaje("Webs está preparando la propuesta…");
+      }
       const base = modo === "modificar" ? { ...pagina, enlace: "", visual: visualVacio() } : null;
       const result = await pedirMotor("editor-web", { objetivo: peticion, base }, abort.signal);
       if (!abort.signal.aborted) {
         setPropuesta({
           ...validarWeb(result.pagina, { propuesta: true, aceptarVisual: false }),
           enlace: modo === "modificar" ? pagina.enlace : "",
-          visual: modo === "modificar" ? pagina.visual : visualDelEncargo(peticion + " " + result.pagina.titulo),
+          visual: modo === "modificar" ? pagina.visual : aplicarImagenesWeb(visualDelEncargo(peticion + " " + result.pagina.titulo), imagenes),
         });
-        setMensaje("Propuesta lista. Compara las versiones antes de aplicarla.");
+        setMensaje(["Propuesta lista. Compara las versiones antes de aplicarla.", describirVisualWeb(imagenes)].filter(Boolean).join(" "));
       }
     } catch (error) {
       if (!abort.signal.aborted) {
-        const borrador = error instanceof MotorNoDisponible && modo === "crear" ? borradorWebLocal(`Crea una página web para este encargo: ${peticion}`) : null;
+        const borrador = error instanceof MotorNoDisponible && modo === "crear"
+          ? borradorWebLocal(`Crea una página web para este encargo: ${peticion}`) ??
+            (imagenes?.visual?.portada ? { pagina: { ...nuevaWeb(), titulo: "Tu negocio", intro: "Descubre nuestros servicios." } } : null)
+          : null;
         if (borrador) {
-          setPropuesta(borrador.pagina);
-          setMensaje("Ollama no respondió. Preparé un borrador con la plantilla local; tu página actual no ha cambiado.");
+          setPropuesta({ ...borrador.pagina, visual: aplicarImagenesWeb(borrador.pagina.visual, imagenes) });
+          setMensaje(["Ollama no respondió. Preparé un borrador local; tu página actual no ha cambiado.", describirVisualWeb(imagenes)].filter(Boolean).join(" "));
         } else {
           setMensaje(error.message || "No se pudo generar la propuesta.");
         }
@@ -325,7 +335,8 @@ export default function EditorWeb({ entregaWeb }) {
         </li>)}</ol>
       </details>}
     </>}
-    <p role="status" className="text-sm">{cargandoFoto ? "Preparando la foto para guardarla sin subirla…" : ocupado ? "El agente Webs está preparando la propuesta…" : mensaje}</p>
+    <p role="status" className="text-sm">{cargandoFoto ? "Preparando la foto para guardarla sin subirla…" : ocupado ? mensaje || "El agente Webs está preparando la propuesta…" : mensaje}</p>
   </section>;
 }
+
 

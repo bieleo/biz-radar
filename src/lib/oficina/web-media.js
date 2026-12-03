@@ -16,7 +16,7 @@ export function visualSalon({ manicura = false, sinGaleria = false } = {}) {
 }
 export function visualDelEncargo(texto) {
   const normalized = String(texto ?? "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
-  if (/\b(?:sin (?:fotos|imagenes)|no (?:uses|pongas|incluyas) (?:fotos|imagenes))\b/.test(normalized)) return visualVacio();
+  if (/\b(?:sin (?:fotos|imagenes)|no (?:uses|pongas|incluyas|generes) (?:fotos|imagenes)|(?:usa|utiliza) (?:solo )?(?:mis |nuestras )?fotos (?:reales|propias))\b/.test(normalized)) return visualVacio();
   return /\b(?:peluquerias?|salon de belleza|salon capilar)\b/.test(normalized)
     ? visualSalon({ manicura: /\b(?:manicura|pedicura)\b/.test(normalized), sinGaleria: /\bsin galeria\b/.test(normalized) })
     : visualVacio();
@@ -28,7 +28,7 @@ export function validarFoto(foto) {
       !/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$/.test(foto.datos)) {
     throw new Error("La imagen no es válida o supera el tamaño permitido.");
   }
-  return { datos: foto.datos, alt: foto.alt };
+  return { datos: foto.datos, alt: foto.alt, ...(foto.generada === true && { generada: true }) };
 }
 export function validarVisual(visual = visualVacio()) {
   if (!visual || !Array.isArray(visual.galeria) || visual.galeria.length > maxFotos) throw new Error("La galería no es válida.");
@@ -59,3 +59,4 @@ export async function fotoDesdeArchivo(archivo) {
     throw new Error("No pude reducir esta foto. Prueba con otra.");
   } finally { bitmap.close(); }
 }
+

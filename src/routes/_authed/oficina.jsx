@@ -5,6 +5,7 @@ import EstadoMotor from "@/components/oficina/EstadoMotor";
 import CalendarioPruebas from "@/components/oficina/CalendarioPruebas.jsx";
 import Encargos from "@/components/oficina/Encargos.jsx";
 import EditorWeb from "@/components/oficina/EditorWeb.jsx";
+import Herramientas from "@/components/oficina/Herramientas.jsx";
 import { LOCAL_MODE } from "@/lib/local/mode";
 import { leerPerfil } from "@/lib/oficina/perfil";
 
@@ -37,12 +38,16 @@ function Oficina() {
           Escribir al coordinador
         </button>
       </header>
-      <a className="inline-block text-sm font-medium underline" href="#editor-web">Abrir el editor web</a>
+      <nav className="flex flex-wrap gap-4 text-sm font-medium" aria-label="Herramientas de la Oficina">
+        <a className="underline" href="#editor-web">Abrir el editor web</a>
+        <a className="underline" href="#herramientas-oficina">Abrir las herramientas gratuitas</a>
+      </nav>
       <EstadoMotor />
       <CalendarioPruebas />
       <Encargos agentes={agentes} onOcupados={actualizarOcupados} onEditarWeb={pieza => setEntregaWeb({ pieza })}>
         <Sala agentes={agentes} seleccion={seleccion} onSeleccion={seleccionar} ocupados={ocupados} />
       </Encargos>
+      <Herramientas agentes={agentes} seleccion={seleccion} onSeleccion={seleccionar} onEditarWeb={pieza => setEntregaWeb({ pieza })} />
       <EditorWeb entregaWeb={entregaWeb} />
     </div>
   );

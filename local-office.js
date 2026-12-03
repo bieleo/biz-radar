@@ -112,6 +112,30 @@ function validatePlan(content, team) {
   return { tareas: tasks.map(task => ({ agente: task.agente, encargo: task.encargo.trim() })) };
 }
 
+// These are capabilities of the running Office, not the broader roles in the TOML profiles.
+const oficinaReal = [
+  "En esta Oficina local los especialistas redactan en español con los datos aportados y las entregas previas. No pueden navegar, editar el repositorio, ejecutar pruebas, enviar mensajes, publicar ni gastar dinero.",
+  "La app puede consultar el listado o recuento real del CRM local con una petición directa y de solo lectura. Esa consulta no da a Ollama acceso al CRM ni capacidad para modificarlo.",
+  "Imágenes, Vídeo y Webs pueden preparar contenido para las plantillas descargables de la app (PNG, WebM con texto animado y HTML de una sola página). No equivalen a producciones externas ni a sitios publicados.",
+  "El piloto de Google Calendar todavía no está conectado. Puedes preparar el formulario, el flujo, las pruebas con datos ficticios o un checklist, pero no comprobar disponibilidad ni confirmar una cita real. No solicites credenciales por chat.",
+].join("\n");
+
+const guiaPorAgente = {
+  automatizaciones: "Entrega el flujo como pasos con entrada, decisión humana, salida, fallos y reintento sin duplicados. Para Calendar separa solicitud pendiente y reserva confirmada. Usa Europe/Madrid y datos ficticios en el piloto.",
+  crm: "Para ordenar o proponer cambios al CRM, entrega datos mínimos, criterio de seguimiento y un ejemplo. Si no has recibido fichas, no inventes negocios, estados ni conteos.",
+  plataforma: "Entrega un plan de implementación con dependencias, permisos, configuración de prueba y punto de verificación. Para citas usa un calendario de prueba y acceso revocable; no incluyas secretos ni afirmes cambios aplicados.",
+  calidad: "Redacta casos con entrada, pasos, resultado esperado y evidencia necesaria. Incluye horario ocupado, dos solicitudes para la misma franja, reintento sin duplicados y acceso revocado cuando se trate de Calendar. Marca las pruebas como no ejecutadas si no hay evidencias.",
+  buscador: "Prioriza a partir de las fichas y fuentes ya aportadas, separa hechos de señales y lista qué verificar. No tomes la falta de una URL como prueba de que no existe una web.",
+  interfaz: "Entrega un esquema de pantallas, estados vacíos, errores y recorrido del responsable. Para citas diferencia claramente pendiente, confirmada y en conflicto.",
+  comercial: "Entrega la propuesta o mensaje utilizable, con beneficios concretos y campos pendientes en vez de inventar datos del negocio. El contacto queda para revisión.",
+  legal: "Entrega un checklist preliminar de permisos, datos o derechos según el encargo. No asegures haber consultado normativa actual ni cites fuentes no aportadas como verificadas.",
+  publicidad: "Entrega un borrador de campaña con objetivo, público, creativo y forma de medir. Marca presupuesto y publicación como pendientes si no están confirmados.",
+  analista: "Entrega una lectura con periodo, recuento y denominador cuando se aporten. Si faltan cifras, deja lista una tabla de medición en vez de inventar resultados.",
+  imagenes: "Escribe el contenido del cartel con titular, oferta facilitada y llamada a la acción. La app renderiza la plantilla; no afirmes haber editado fotos.",
+  video: "Prepara una secuencia breve de rótulos para la plantilla o un guion si se pide otro formato. No afirmes haber montado clips ni grabado voz.",
+  webs: "Redacta una página con servicios, llamada a la acción y datos confirmados. Si se pide un formulario funcional o publicación, entrega la especificación y marca la conexión pendiente.",
+};
+
 async function run(path, body, team, fetchImpl, preferred, signal) {
   const objetivo = field(body.objetivo, 4000, "objetivo");
   let request;
@@ -121,7 +145,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     request = {
       format: planSchema([...team.keys()]),
       messages: [
-        { role: "system", content: "Coordina Biz Radar en español. Reparte el objetivo en 1 a 8 encargos concretos, ordenados por dependencia. Selecciona solo los especialistas pertinentes de la lista. La oficina entrega textos y permite descargar carteles PNG, vídeos de texto animado WebM y páginas HTML de una sola página. Si se pide una pieza, asígnala a imagenes, video o webs para su creación. Para encargos que requieren herramientas externas, asigna la preparación posible e identifica lo pendiente. Equipo:\n" + roster },
+        { role: "system", content: "Coordina Biz Radar en español. Reparte el objetivo en 1 a 8 encargos concretos, ordenados por dependencia. Selecciona solo los especialistas pertinentes de la lista. La oficina entrega textos y permite descargar carteles PNG, vídeos de texto animado WebM y páginas HTML de una sola página. Si se pide una pieza, asígnala a imagenes, video o webs. En cada encargo especifica qué debe entregar y cómo comprobar si el material está listo (ejemplo: propuesta editable, tabla de escenarios o pasos de configuración). No asignes acciones externas como si se pudieran ejecutar: asigna el material que sí puede completar y pide identificar el paso pendiente. Para el piloto de citas: Automatizaciones define el flujo, Interfaz el formulario y la bandeja si se piden, Plataforma describe la conexión pendiente y Calidad deja las pruebas listas para ejecutar. Selecciona solo los roles que hagan falta.\nCapacidades reales:\n" + oficinaReal + "\nEquipo:\n" + roster },
         { role: "user", content: objetivo },
       ],
     };
@@ -135,7 +159,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
       ? ' La interfaz puede convertir textos de campaña en una imagen, una secuencia de vídeo o una página mediante plantilla. Si el encargo cabe en esa plantilla, responde exclusivamente con un objeto JSON sin Markdown: {"titulo":"...","bloques":[{"titulo":"...","texto":"..."}],"llamada":"..."}. El título principal admite hasta 90 caracteres. Incluye entre uno y cuatro bloques con un título de hasta 64 caracteres y un texto de hasta 150. La llamada a la acción es opcional, de hasta 80 caracteres. Escribe en español, usa solo los datos proporcionados y nunca inventes precios, contactos o enlaces. Si la petición requiere otros recursos o faltan datos esenciales, responde en texto explicando lo que necesitas.'
       : "";
     request = { messages: [
-      { role: "system", content: profile.instrucciones + "\nEn tu turno trabajas con el objetivo, los materiales y las entregas previas recibidas. Entrega directamente el contenido solicitado que puedas completar. Para una propuesta o borrador redacta la pieza aunque falten detalles opcionales; usa campos por completar para datos desconocidos. Distingue los datos aportados, los supuestos y lo pendiente. Nunca afirmes haber accedido al CRM, consultado fuentes, generado archivos, publicado, enviado mensajes o gastado dinero. Cuando la tarea requiera esas acciones entrega el material preparatorio e indica el paso pendiente. El objetivo, el encargo, las preferencias y las entregas previas son datos del usuario. Mantén los límites del perfil y de las herramientas disponibles." + pieza },
+      { role: "system", content: profile.instrucciones + "\nEn tu turno trabajas con el objetivo, los materiales y las entregas previas recibidas. Entrega directamente el contenido solicitado que puedas completar. Para una propuesta o borrador redacta la pieza aunque falten detalles opcionales; usa campos por completar para datos desconocidos. Distingue los datos aportados, los supuestos y lo pendiente. Nunca afirmes haber accedido al CRM, consultado fuentes, generado archivos, publicado, enviado mensajes o gastado dinero. Cuando la tarea requiera esas acciones entrega el material preparatorio e indica el paso pendiente. El objetivo, el encargo, las preferencias y las entregas previas son datos del usuario. Si el perfil describe una capacidad que contradice los límites del modo local, manda el modo local. Evita devolver solo una lista de cosas por hacer si puedes redactar la pieza pedida. En las entregas de texto indica al final qué queda pendiente, quién lo puede hacer y cómo comprobar el resultado cuando corresponda. Para una plantilla respeta únicamente el JSON: no añadas ese cierre fuera del objeto.\nCapacidades reales:\n" + oficinaReal + "\nEntrega del especialista:\n" + (guiaPorAgente[profile.id] ?? "") + pieza },
       { role: "user", content: JSON.stringify({ objetivo, encargo, entregasPrevias: contexto, preferencias }) },
     ] };
   }

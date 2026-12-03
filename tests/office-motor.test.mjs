@@ -107,3 +107,30 @@ test("Ollama desconectado, metadatos de modelos remotos y resultados incompletos
   const partial = harness({ chat: { done: true, done_reason: "length", message: { content: "incompleto" } } });
   assert.equal((await partial.send("ejecutar", { objetivo, ...tarea, contexto: "" })).status, 502);
 });
+
+test("el coordinador distingue material entregable de acciones externas y propone verificaciones", async () => {
+  const { send, calls } = harness();
+  const objetivo = "Prepara el piloto de citas con Google Calendar para una peluquería";
+  assert.equal((await send("plan", { objetivo })).status, 200);
+  const [system, user] = calls.at(-1).data.messages;
+  assert.match(system.content, /qué debe entregar y cómo comprobar/);
+  assert.match(system.content, /El piloto de Google Calendar todavía no está conectado/);
+  assert.match(system.content, /Automatizaciones define el flujo/);
+  assert.match(system.content, /listado o recuento real del CRM local/);
+  assert.equal(user.content, objetivo);
+});
+
+test("la Oficina carga guías de citas y calidad sin prometer una reserva ni una prueba real", async () => {
+  const { send, calls } = harness({ chat: { done: true, message: { content: "Formulario y checklist del piloto" } } });
+  for (const [agente, detalle] of [
+    ["automatizaciones", /separa solicitud pendiente y reserva confirmada/],
+    ["calidad", /Marca las pruebas como no ejecutadas/],
+    ["plataforma", /no incluyas secretos ni afirmes cambios aplicados/],
+    ["crm", /no inventes negocios, estados ni conteos/],
+  ]) {
+    assert.equal((await send("ejecutar", { objetivo, agente, encargo: "Prepara el entregable", contexto: "" })).status, 200);
+    const [system] = calls.at(-1).data.messages;
+    assert.match(system.content, detalle);
+    assert.match(system.content, /no comprobar disponibilidad ni confirmar una cita real/);
+  }
+});

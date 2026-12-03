@@ -53,3 +53,16 @@ Abre **Oficina de agentes → Abrir el editor web**. Puedes crear una página de
 La columna de vista previa permite comparar la propuesta con la versión actual. **Aplicar propuesta** guarda una nueva versión; **Descartar propuesta** no cambia la página actual. **Guardar cambios** conserva los cambios manuales. Cada proyecto guarda hasta 12 versiones anteriores, incluidas las versiones recuperadas, y hay hasta 16 páginas por navegador. El botón de contacto mantiene el enlace que has introducido al pedir una revisión de una página existente. El agente no asigna enlaces.
 
 Puedes descargar HTML para llevártelo fuera del proyecto. Los borradores viven en el navegador de Biz Radar, no en GitHub ni en una cuenta online. Descargar no publica. Las páginas no aceptan solicitudes de cita por sí solas: el formulario y el calendario son integraciones aparte.
+
+### Herramientas gratuitas por agente
+
+En **Oficina de agentes → Abrir las herramientas gratuitas**, elige un especialista. Ejecuta la herramienta y revisa el resultado. Si quieres que el agente use esos datos, escribe el encargo y pulsa **Enviar resultado al agente** (requiere Ollama). No se envía al modelo el archivo de imagen original. Estas respuestas rápidas se muestran en el panel; no se guardan automáticamente como un encargo del Coordinador.
+
+- **Buscador y CRM**: búsqueda en las fuentes públicas del Radar y consulta de CRM en solo lectura. El Buscador puede llamar a fuentes externas públicas ya usadas por Biz Radar; no consulta webs individuales ni guarda automáticamente.
+- **Comercial, Publicidad y Analista**: presupuesto sencillo, reparto del gasto previsto y cálculo de métricas.
+- **Imágenes y Vídeo**: recorte local a PNG y reparto de tiempos de una pieza; las exportaciones creativas desde los encargos siguen disponibles.
+- **Automatizaciones y Plataforma**: simulación de solapamiento de citas y diagnóstico de Ollama.
+- **Calidad, Interfaz y Webs**: comprobaciones básicas sobre la página activa guardada en el editor.
+- **Legal**: checklist preliminar de datos y permisos, sin comprobación jurídica automática.
+
+No se publican webs, crean anuncios, envían mensajes ni cambian fichas o citas desde este panel.

@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "buscador:activar": "node scripts/buscador-local.mjs activar",
+    "buscador:estado": "node scripts/buscador-local.mjs estado",
+    "buscador:parar": "node scripts/buscador-local.mjs parar",
     "dev": "vite dev",
     "dev:local": "vite --config vite.local.config.js --mode biz-local",
     "test:local": "node --test tests/*.test.mjs",

@@ -3,6 +3,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { puertoSearxngLocal } from "./local-searxng-config.js";
 import { officeMiddleware } from "./local-office.js";
 import { googleCalendarMiddleware } from "./local-calendar.js";
 
@@ -15,7 +16,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       { name: "bizradar-oficina-local", configureServer(server) {
         const env = loadEnv(mode, server.config.root, "BIZRADAR_");
-        server.middlewares.use(officeMiddleware({ root: server.config.root, searxPort: env.BIZRADAR_SEARXNG_PORT }));
+        server.middlewares.use(officeMiddleware({ root: server.config.root, searxPort: puertoSearxngLocal(server.config.root, env.BIZRADAR_SEARXNG_PORT) }));
         server.middlewares.use(googleCalendarMiddleware({ env }));
       } },
       { name: "bizradar-local-health", configureServer(server) {

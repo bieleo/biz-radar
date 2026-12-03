@@ -1,9 +1,8 @@
-import { useEffect } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { useEffect, useMemo } from "react";
+import { MapContainer, TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { BARCELONA_CENTER } from "@/lib/districts";
-import { sectorLabel } from "@/lib/sectors";
 
 function FitBounds({ points }) {
   const map = useMap();
@@ -28,16 +27,16 @@ const dotIcon = (active) =>
     iconAnchor: [9, 9],
   });
 
-export default function MapPanel({ items, selectedKey, onSelect, center }) {
-  const located = items.filter((item) => typeof item.lat === "number" && typeof item.lng === "number");
-  const points = located.map((item) => [item.lat, item.lng]);
+export default function MapPanel({ items, selectedKey, onOpen, center }) {
+  const located = useMemo(() => items.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng)), [items]);
+  const points = useMemo(() => located.map((item) => [item.lat, item.lng]), [located]);
 
   return (
-    <div className="h-[380px] overflow-hidden rounded-2xl border border-border lg:h-[560px]">
+    <div className="relative isolate h-[380px] overflow-hidden rounded-2xl border border-border lg:h-[560px]">
       <MapContainer
         center={center || BARCELONA_CENTER}
         zoom={12}
-        scrollWheelZoom={false}
+        scrollWheelZoom={true}
         style={{ height: "100%", width: "100%" }}
       >
         <TileLayer
@@ -53,16 +52,10 @@ export default function MapPanel({ items, selectedKey, onSelect, center }) {
               key={key}
               position={[item.lat, item.lng]}
               icon={dotIcon(active)}
-              eventHandlers={{ click: () => onSelect?.(key) }}
+              title={"Abrir ficha de " + item.name}
+              eventHandlers={{ click: event => onOpen?.(item, event.target.getElement()) }}
             >
-              <Popup>
-                <span className="block font-semibold text-[#0B1F33]">{item.name}</span>
-                <span className="block text-xs text-slate-500">
-                  {sectorLabel(item.sector)}
-                  {item.district ? ` · ${item.district}` : ""}
-                </span>
-                {item.address && <span className="mt-1 block text-xs">{item.address}</span>}
-              </Popup>
+              <Tooltip direction="top">{item.name}</Tooltip>
             </Marker>
           );
         })}

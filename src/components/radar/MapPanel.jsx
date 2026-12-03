@@ -1,9 +1,8 @@
-import { useEffect } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { useEffect, useMemo, useRef } from "react";
+import { MapContainer, TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { BARCELONA_CENTER } from "@/lib/districts";
-import { sectorLabel } from "@/lib/sectors";
 
 function FitBounds({ points }) {
   const map = useMap();
@@ -28,16 +27,41 @@ const dotIcon = (active) =>
     iconAnchor: [9, 9],
   });
 
-export default function MapPanel({ items, selectedKey, onSelect, center }) {
-  const located = items.filter((item) => typeof item.lat === "number" && typeof item.lng === "number");
-  const points = located.map((item) => [item.lat, item.lng]);
+const icons = { idle: dotIcon(false), active: dotIcon(true) };
+
+function BusinessMarker({ item, active, onOpen }) {
+  const marker = useRef(null);
+  useEffect(() => {
+    const element = marker.current?.getElement();
+    if (!element) return;
+    function openWithKeyboard(event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) onOpen?.(item, element);
+    }
+    element.addEventListener("keydown", openWithKeyboard);
+    return () => element.removeEventListener("keydown", openWithKeyboard);
+  }, [item, active, onOpen]);
+  return (
+    <Marker ref={marker} position={[item.lat, item.lng]} icon={active ? icons.active : icons.idle}
+      title={"Abrir ficha de " + item.name}
+      eventHandlers={{ click: event => onOpen?.(item, event.target.getElement()) }}>
+      <Tooltip direction="top">{item.name}</Tooltip>
+    </Marker>
+  );
+}
+
+export default function MapPanel({ items, selectedKey, onOpen, center }) {
+  const located = useMemo(() => items.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng)), [items]);
+  const points = useMemo(() => located.map((item) => [item.lat, item.lng]), [located]);
 
   return (
-    <div className="h-[380px] overflow-hidden rounded-2xl border border-border lg:h-[560px]">
+    <div className="relative isolate h-[380px] overflow-hidden rounded-2xl border border-border lg:h-[560px]">
       <MapContainer
         center={center || BARCELONA_CENTER}
         zoom={12}
-        scrollWheelZoom={false}
+        scrollWheelZoom={true}
         style={{ height: "100%", width: "100%" }}
       >
         <TileLayer
@@ -47,24 +71,7 @@ export default function MapPanel({ items, selectedKey, onSelect, center }) {
         <FitBounds points={points} />
         {located.map((item) => {
           const key = item.dedupe_key || item.external_id || item.id;
-          const active = key === selectedKey;
-          return (
-            <Marker
-              key={key}
-              position={[item.lat, item.lng]}
-              icon={dotIcon(active)}
-              eventHandlers={{ click: () => onSelect?.(key) }}
-            >
-              <Popup>
-                <span className="block font-semibold text-[#0B1F33]">{item.name}</span>
-                <span className="block text-xs text-slate-500">
-                  {sectorLabel(item.sector)}
-                  {item.district ? ` · ${item.district}` : ""}
-                </span>
-                {item.address && <span className="mt-1 block text-xs">{item.address}</span>}
-              </Popup>
-            </Marker>
-          );
+          return <BusinessMarker key={key} item={item} active={key === selectedKey} onOpen={onOpen} />;
         })}
       </MapContainer>
     </div>

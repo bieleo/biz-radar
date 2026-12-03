@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { enlaceWeb, exportarWeb, guardarVersion, limiteVersiones, limites, nuevaWeb, plantillaPeluqueria, temas, tipos, validarWeb } from "../../lib/oficina/editor-web.js";
-import { pedirMotor } from "./encargos.js";
+import { MotorNoDisponible, pedirMotor } from "./encargos.js";
+import { borradorWebLocal } from "../../lib/oficina/alternativas-locales.js";
 
 const key = "bizradar.oficina.webes.v1";
 const button = "rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-40";
@@ -70,10 +71,15 @@ export default function EditorWeb({ entregaWeb }) {
   useEffect(() => {
     if (!entregaWeb || !data || ocupado || entregaWeb === ultimaEntrega.current) return;
     ultimaEntrega.current = entregaWeb;
-    const p = entregaWeb.pieza;
-    setPropuesta({ ...nuevaWeb(), titulo: p.titulo, boton: p.llamada ?? "",
-      secciones: p.bloques.map(b => ({ tipo: "Texto libre", nombre: b.titulo, texto: b.texto })) });
-    setMensaje("Entrega abierta para revisión. Tu página actual no se ha cambiado.");
+    if (entregaWeb.pagina) {
+      setPropuesta(validarWeb(entregaWeb.pagina, { propuesta: true }));
+      setMensaje("Borrador local abierto para revisión. Tu página actual no se ha cambiado.");
+    } else {
+      const p = entregaWeb.pieza;
+      setPropuesta({ ...nuevaWeb(), titulo: p.titulo, boton: p.llamada ?? "",
+        secciones: p.bloques.map(b => ({ tipo: "Texto libre", nombre: b.titulo, texto: b.texto })) });
+      setMensaje("Entrega abierta para revisión. Tu página actual no se ha cambiado.");
+    }
     editor.current?.scrollIntoView?.({ block: "start" });
   }, [entregaWeb, data, ocupado]);
 
@@ -133,7 +139,15 @@ export default function EditorWeb({ entregaWeb }) {
         setMensaje("Propuesta lista. Compara las versiones antes de aplicarla.");
       }
     } catch (error) {
-      if (!abort.signal.aborted) setMensaje(error.message || "No se pudo generar la propuesta.");
+      if (!abort.signal.aborted) {
+        const borrador = error instanceof MotorNoDisponible && modo === "crear" ? borradorWebLocal(`Crea una página web para este encargo: ${peticion}`) : null;
+        if (borrador) {
+          setPropuesta(borrador.pagina);
+          setMensaje("Ollama no respondió. Preparé un borrador con la plantilla local; tu página actual no ha cambiado.");
+        } else {
+          setMensaje(error.message || "No se pudo generar la propuesta.");
+        }
+      }
     } finally {
       llamada.current = null;
       if (!abort.signal.aborted) setOcupado(false);

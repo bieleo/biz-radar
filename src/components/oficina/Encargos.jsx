@@ -262,7 +262,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
       {job.error && <div role="alert" className="my-3 rounded-xl border border-border bg-muted p-3 text-sm">
         <p><strong>Paso detenido: {agentePendiente}.</strong> {job.error}</p>
         {entregadas > 0 && <p className="mt-1">Las entregas anteriores siguen guardadas. No se repetirán al continuar.</p>}
-      </div>
+      </div>}
       {job.borradorLocal && job.estado !== "completo" && <section className="my-3 rounded-xl border border-border p-3 text-sm" aria-label="Alternativa local">
         <h3 className="font-semibold">Web preparada sin Ollama</h3>
         <p>Se guardó un borrador editable: {job.borradorLocal.pagina.titulo}. El resto del encargo sigue pendiente.</p>

@@ -15,6 +15,7 @@ const maxJson = 1024 * 1024;
 const maxPng = 8 * 1024 * 1024;
 const pngSig = Buffer.from([137,80,78,71,13,10,26,10]);
 const maxPrompt = 2000;
+const checkpointPredeterminado = "sd_xl_base_1.0.safetensors";
 const modelPattern = /^[\p{L}\p{N}][\p{L}\p{N} ._()-]{0,125}\.safetensors$/iu;
 const jobPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
@@ -118,7 +119,8 @@ function escuchar(task, signal) {
 }
 
 export function createImageEngine({ checkpoint = "", requestImpl = request, maxWaitMs = 150_000, pollMs = 1250 } = {}) {
-  const config = typeof checkpoint === "string" && modelPattern.test(checkpoint.trim()) ? checkpoint.trim() : "";
+  const solicitado = typeof checkpoint === "string" ? checkpoint.trim() || checkpointPredeterminado : "";
+  const config = modelPattern.test(solicitado) ? solicitado : "";
   let ocupado = false;
   let pausaHasta = 0;
   async function json(path, signal, payload) {
@@ -130,7 +132,7 @@ export function createImageEngine({ checkpoint = "", requestImpl = request, maxW
     if (!config) throw noConfig();
     const modelos = await json("/models/checkpoints", signal);
     if (!Array.isArray(modelos)) throw mal("No pude comprobar los modelos instalados en ComfyUI.");
-    if (!modelos.includes(config)) throw mal("ComfyUI está abierto, pero no encuentra el modelo configurado en models/checkpoints.", 503);
+    if (!modelos.includes(config)) throw mal("ComfyUI está abierto, pero no encuentra el modelo «" + config + "». Pon ese archivo en ComfyUI/models/checkpoints y reinicia ComfyUI.", 503);
   }
   return {
     async status({ signal = new AbortController().signal } = {}) {

@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { buscarFuentesPublicas } from "./local-public-search.js";
+import { buscarFuentesPublicas, revisarFuentes } from "./local-public-search.js";
 import { consultaPublicaValida } from "./src/lib/oficina/consulta-publica.js";
 import { herramientas } from "./src/lib/oficina/herramientas.js";
 import { leerPieza } from "./src/components/oficina/piezas.js";
@@ -15,8 +15,9 @@ import { maxContextoMemoria } from "./src/lib/oficina/memoria-equipo.js";
 const statusPath = "/api/oficina/estado";
 const atencionPath = "/api/oficina/atencion-demo";
 const webPath = "/api/oficina/editor-web";
+const estadoFuentesPath = "/api/oficina/estado-fuentes";
 const fuentesPath = "/api/oficina/fuentes-publicas";
-const paths = new Set([fuentesPath, "/api/oficina/plan", "/api/oficina/ejecutar", statusPath, webPath, atencionPath]);
+const paths = new Set([estadoFuentesPath, fuentesPath, "/api/oficina/plan", "/api/oficina/ejecutar", statusPath, webPath, atencionPath]);
 const loopback = new Set(["127.0.0.1", "::ffff:127.0.0.1", "::1"]);
 const hostPattern = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 
@@ -318,7 +319,7 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
     let running = false;
     try {
       const { host, origin } = req.headers;
-      const diagnosis = req.url === statusPath;
+      const diagnosis = req.url === statusPath || req.url === estadoFuentesPath;
       const sameOrigin = origin === "http://" + host ||
         (diagnosis && !origin && req.headers["sec-fetch-site"] === "same-origin");
       if (!loopback.has(req.socket.remoteAddress) || !hostPattern.test(host ?? "") || !sameOrigin) {
@@ -329,7 +330,7 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
         res.setHeader("Allow", method);
         throw new OfficeError(405, "Método no admitido.");
       }
-      if (diagnosis) {
+      if (req.url === statusPath) {
         res.once("close", cancel);
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
         const modelo = await chooseModel(fetchImpl, preferred, signal);
@@ -340,6 +341,11 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
       active++;
       running = true;
       res.once("close", cancel);
+      if (req.url === estadoFuentesPath) {
+        const resultados = await revisarFuentes({ fetchImpl, searxPort, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6500)]) });
+        if (!res.destroyed) res.end(JSON.stringify({ resultados, comprobado: new Date().toISOString() }));
+        return;
+      }
       const body = await readBody(req);
       if (req.url === fuentesPath) {
         const consulta = consultaPublicaValida(body.consulta);

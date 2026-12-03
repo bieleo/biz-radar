@@ -63,7 +63,7 @@ function intercambio({ path, payload, cap, signal, requestImpl }) {
   });
 }
 
-function flujo(checkpoint, prompt, formato, prefijo) {
+function flujo(checkpoint, prompt, evitar, formato, prefijo) {
   const portada = formato === "portada";
   return {
     3: { class_type: "KSampler", inputs: { model: ["4", 0], positive: ["6", 0], negative: ["7", 0],
@@ -71,9 +71,9 @@ function flujo(checkpoint, prompt, formato, prefijo) {
     4: { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: checkpoint } },
     5: { class_type: "EmptyLatentImage", inputs: { width: portada ? 1024 : 832, height: portada ? 640 : 832, batch_size: 1 } },
     6: { class_type: "CLIPTextEncode", inputs: { clip: ["4", 1],
-      text: "Professional editorial photograph for a small business website, natural light, realistic materials. " + prompt } },
+      text: prompt } },
     7: { class_type: "CLIPTextEncode", inputs: { clip: ["4", 1],
-      text: "readable text, typography, watermarks, logos, distorted hands, low resolution, advertising claims, collage" } },
+      text: (evitar ? evitar + ", " : "") + "readable text, typography, watermarks, logos, distorted hands, low resolution, advertising claims, collage" } },
     8: { class_type: "VAEDecode", inputs: { samples: ["3", 0], vae: ["4", 2] } },
     9: { class_type: "SaveImage", inputs: { images: ["8", 0], filename_prefix: prefijo } },
   };
@@ -143,10 +143,10 @@ export function createImageEngine({ checkpoint = "", requestImpl = request, maxW
         return { disponible: false, mensaje: e instanceof ImageEngineError ? e.message : noComfy().message };
       }
     },
-    async generate({ prompt, formato = "portada", signal } = {}) {
+    async generate({ prompt, evitar = "", formato = "portada", signal } = {}) {
       if (signal?.aborted) throw abortado();
       if (typeof prompt !== "string" || !prompt.trim() || prompt.length > maxPrompt ||
-          (formato !== "portada" && formato !== "galeria")) {
+          typeof evitar !== "string" || evitar.length > 300 || (formato !== "portada" && formato !== "galeria")) {
         throw mal("Describe la imagen con hasta 2000 caracteres y elige portada o galería.", 400);
       }
       if (ocupado || Date.now() < pausaHasta) throw mal("Ya hay una generación local en curso. Espera un momento antes de volver a intentarlo.", 409);
@@ -157,7 +157,7 @@ export function createImageEngine({ checkpoint = "", requestImpl = request, maxW
         try {
           await comprobar(deadline);
           if (signal?.aborted) throw abortado();
-          const queued = await json("/prompt", deadline, { prompt: flujo(config, prompt.trim().replace(/embedding\s*:/giu, "embedding "), formato, prefijo) });
+          const queued = await json("/prompt", deadline, { prompt: flujo(config, prompt.trim().replace(/embedding\s*:/giu, "embedding "), evitar.replace(/embedding\s*:/giu, "embedding "), formato, prefijo) });
           if (typeof queued?.prompt_id !== "string" || !jobPattern.test(queued.prompt_id)) {
             throw mal("ComfyUI no confirmó que recibiera el encargo de imagen.");
           }
@@ -193,3 +193,4 @@ export function createImageEngine({ checkpoint = "", requestImpl = request, maxW
     },
   };
 }
+

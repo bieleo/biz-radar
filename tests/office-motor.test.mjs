@@ -107,3 +107,27 @@ test("Ollama desconectado, metadatos de modelos remotos y resultados incompletos
   const partial = harness({ chat: { done: true, done_reason: "length", message: { content: "incompleto" } } });
   assert.equal((await partial.send("ejecutar", { objetivo, ...tarea, contexto: "" })).status, 502);
 });
+
+test("el editor llama al agente Webs con la página actual sin enviar el destino del botón", async () => {
+  const tema = { titulo: "Salón", intro: "Nueva presentación", boton: "Pedir cita", tema: "claro", secciones: [] };
+  const { send, calls } = harness({ chat: { done: true, message: { content: JSON.stringify(tema) } } });
+  const result = await send("editor-web", { objetivo: "Mejora la presentación", base: { ...tema, intro: "Anterior", enlace: "https://example.com/citas" } });
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.pagina, { ...tema, enlace: "" });
+  const chat = calls.at(-1).data;
+  assert.ok(chat.format.properties.secciones);
+  assert.match(chat.messages[0].content, /aplica solo los cambios pedidos/);
+  const contenido = JSON.parse(chat.messages[1].content);
+  assert.equal(contenido.paginaActual.intro, "Anterior");
+  assert.equal(Object.hasOwn(contenido.paginaActual, "enlace"), false);
+});
+
+test("el editor rechaza propuestas mal formadas sin devolver una página", async () => {
+  const { send, calls } = harness({ chat: { done: true, message: { content: "{}" } } });
+  assert.equal((await send("editor-web", { objetivo, base: {} })).status, 400);
+  assert.deepEqual(calls, []);
+  const result = await send("editor-web", { objetivo, base: null });
+  assert.equal(result.status, 502);
+  assert.match(result.body.error, /borrador no ha cambiado/);
+  assert.equal(Object.hasOwn(result.body, "pagina"), false);
+});

@@ -3,6 +3,8 @@ import { ArrowDownToLine, ArrowUpRight, CheckCircle2, Loader2, RotateCw, Send } 
 import { ejecutarEncargo, esCambioDeHistorial, guardarEncargo, leerEncargo, leerHistorial, pedirMotor } from "./encargos.js";
 import { leerPreferencias } from "@/lib/oficina/preferencias";
 import Pieza from "./Pieza";
+import MemoriaEquipo from "./MemoriaEquipo.jsx";
+import { claveMemoria, contextoMemoria, leerMemoria, maxNota } from "../../lib/oficina/memoria-equipo.js";
 import { conConsultaCrm } from "./consulta-crm.js";
 
 const solicitar = conConsultaCrm(pedirMotor, async () => {
@@ -31,6 +33,9 @@ function tituloEstado(job, activo) {
 
 export default function Encargos({ agentes, onOcupados, onEditarWeb, children }) {
   const [objetivo, setObjetivo] = useState("");
+  const [ambito,setAmbito] = useState("");
+  const [memoria,setMemoria] = useState(null);
+  const [aprendizaje,setAprendizaje] = useState(null);
   const [historial, setHistorial] = useState([]);
   const [seleccion, setSeleccion] = useState(null);
   const [activo, setActivo] = useState(null);
@@ -83,8 +88,15 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
         setAviso("No se puede leer el historial local en este navegador. Comprueba el acceso al almacenamiento.");
       }
     }
-    function sincronizar(event) { if (esCambioDeHistorial(event.key)) cargar(); }
+    function cargarMemoria() {
+      try { setMemoria(leerMemoria(window.localStorage)); } catch { setMemoria(null); }
+    }
+    function sincronizar(event) {
+      if (esCambioDeHistorial(event.key)) cargar();
+      if (event.key === null || event.key === claveMemoria) cargarMemoria();
+    }
     cargar();
+    cargarMemoria();
     window.addEventListener("storage", sincronizar);
     return () => {
       window.removeEventListener("storage", sincronizar);
@@ -109,6 +121,13 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
     setAbrir(null);
   }, [abrir, job?.id]);
 
+  function actualizarMemoria(transformar) {
+    const storage = window.localStorage;
+    const next = transformar(leerMemoria(storage));
+    storage.setItem(claveMemoria,JSON.stringify(next));
+    setMemoria(next);
+  }
+
   async function iniciar(original) {
     if (peticion.current) return;
     const controller = new AbortController();
@@ -121,7 +140,15 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
         const previo = leerEncargo(storage, original.id);
         if (previo?.estado === "completo") return;
         let primeraEscritura = true;
-        await ejecutarEncargo(previo ?? original, {
+        const encargo = previo ?? original;
+        let notas = "";
+        if (encargo.cuaderno) {
+          const actual = leerMemoria(storage);
+          if (!actual.cuadernos.some(c => c.id === encargo.cuaderno)) throw new Error("No se encontró el cuaderno de este encargo.");
+          notas = contextoMemoria(actual, encargo.cuaderno, encargo.objetivo);
+        }
+        await ejecutarEncargo(encargo, {
+          memoria:notas,
           agentes: new Set(agentes.map(({ id }) => id)), signal: controller.signal,
           actividad: setOcupado, solicitar, preferencias: leerPreferencias,
           registrar: item => {
@@ -160,8 +187,11 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
     event.preventDefault();
     const texto = objetivo.trim();
     if (!texto || !listo || peticion.current) return;
-    const previo = historial.find(item => item.objetivo === texto && item.estado !== "completo");
-    iniciar(previo ?? { id: crypto.randomUUID(), objetivo: texto, creado: Date.now(), tareas: [], estado: "planificando" });
+    const cuaderno = memoria?.cuadernos.find(c=>c.id === ambito);
+    if (ambito && !cuaderno) { setAviso("Selecciona un cuaderno disponible o elige Sin memoria."); return; }
+    const previo = historial.find(item => item.objetivo === texto && (item.cuaderno ?? "") === ambito && item.estado !== "completo");
+    iniciar(previo ?? { id: crypto.randomUUID(), objetivo: texto, creado: Date.now(), tareas: [], estado: "planificando",
+      cuaderno:cuaderno?.id ?? "", nombreCuaderno:cuaderno?.nombre ?? "" });
   }
 
   return <section className="space-y-4" aria-label="Encargos y entregas">
@@ -190,11 +220,18 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
       </section>
     </div>
     {children}
+    <MemoriaEquipo memoria={memoria} actualizar={actualizarMemoria} aprendizaje={aprendizaje} />
     <form className={card} onSubmit={enviar}>
       <label htmlFor="oficina-objetivo" className="block font-semibold text-lg">Pide un encargo al coordinador</label>
       <textarea id="oficina-objetivo" value={objetivo} onChange={event => setObjetivo(event.target.value)} maxLength={4000}
         placeholder="Por ejemplo: Muéstrame los negocios del CRM."
         rows={3} className="mt-3 block w-full resize-y rounded-xl border border-input bg-background p-3 text-sm focus-visible:outline-ring" />
+      <label htmlFor="oficina-ambito" className="mt-3 block text-sm font-medium">Memoria que usará este encargo</label>
+      <select id="oficina-ambito" className="mt-1 rounded-lg border border-input bg-background p-2 text-sm" value={ambito}
+        disabled={Boolean(activo) || !memoria} onChange={e=>setAmbito(e.target.value)}>
+        <option value="">Sin memoria</option>
+        {memoria?.cuadernos.map(c=><option key={c.id} value={c.id}>{c.nombre}</option>)}
+      </select>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">Ollama local · Historial en este navegador</p>
         <button type="submit" disabled={!listo || !objetivo.trim() || Boolean(activo)}
@@ -213,6 +250,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
         </select>
       </div>
       <p className="my-3 whitespace-pre-wrap break-words font-medium">{job.objetivo}</p>
+      <p className="text-sm text-muted-foreground">Cuaderno: {job.nombreCuaderno || "Sin memoria"}.</p>
       <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
         {activo === job.id ? <Loader2 className="animate-spin" size={16} aria-hidden="true" /> : job.estado === "completo" && <CheckCircle2 size={16} aria-hidden="true" />}
         {tituloEstado(job, ejecutando)}
@@ -235,6 +273,10 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
             <summary className="w-fit cursor-pointer font-semibold">Ver texto de la entrega <ArrowUpRight size={13} className="inline" aria-hidden="true" /></summary>
             <p className="my-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3">{tarea.entrega}</p>
             <button type="button" className={secundario} onClick={() => descargar(tarea, index)}><ArrowDownToLine size={14} aria-hidden="true" />Descargar texto</button>
+            <button type="button" className={secundario+" ml-2"} disabled={!memoria} onClick={() => setAprendizaje({
+              cuaderno:job.cuaderno, texto:tarea.entrega.trim().slice(0,maxNota),
+              origen:(nombres.get(tarea.agente) ?? tarea.agente)+" · "+job.objetivo.slice(0,65),
+            })}>Preparar nota para la memoria</button>
           </details>}
         </li>)}
       </ol>

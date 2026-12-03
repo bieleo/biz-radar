@@ -1,3 +1,5 @@
+import { fotoPublica } from "./local-stock-photos.js";
+import { consultaFoto } from "./src/lib/oficina/fotos-fuentes.js";
 import { createImageEngine, ImageEngineError } from "./local-image-engine.js";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,13 +15,14 @@ import { buscarCaso, maxRespuesta } from "./src/lib/oficina/atencion-demo.js";
 
 import { maxContextoMemoria } from "./src/lib/oficina/memoria-equipo.js";
 
+const fotosPublicasPath = "/api/oficina/fotos-publicas";
 const imagenesWebPath = "/api/oficina/imagenes-web";
 const statusPath = "/api/oficina/estado";
 const atencionPath = "/api/oficina/atencion-demo";
 const webPath = "/api/oficina/editor-web";
 const estadoFuentesPath = "/api/oficina/estado-fuentes";
 const fuentesPath = "/api/oficina/fuentes-publicas";
-const paths = new Set([imagenesWebPath, estadoFuentesPath, fuentesPath, "/api/oficina/plan", "/api/oficina/ejecutar", statusPath, webPath, atencionPath]);
+const paths = new Set([fotosPublicasPath, imagenesWebPath, estadoFuentesPath, fuentesPath, "/api/oficina/plan", "/api/oficina/ejecutar", statusPath, webPath, atencionPath]);
 const loopback = new Set(["127.0.0.1", "::ffff:127.0.0.1", "::1"]);
 const hostPattern = /^(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 
@@ -236,7 +239,7 @@ async function run(path, body, team, fetchImpl, preferred, signal) {
     request = {
       format: esquemaWeb,
       messages: [
-        { role: "system", content: profile.instrucciones + "\nEn este editor local eres el agente Webs. Devuelve una propuesta completa de página en JSON estructurado; no devuelvas HTML, Markdown ni JavaScript. No puedes navegar, publicar, enviar formularios ni confirmar citas. No inventes precios, direcciones, horarios, testimonios ni contacto. No escribas direcciones web: el usuario configura el destino del botón. Si hay una página base, aplica solo los cambios pedidos y conserva el resto, incluidos los datos confirmados, el orden y el estilo. Incluye disenio: editorial para texto e imagen en paralelo o escaparate para portada panorámica. Conserva el diseño base salvo petición de cambio. El editor maneja las fotos localmente, no inventes enlaces de imágenes. Mantén la lengua de la página base, o utiliza la solicitada. Usa secciones que aporten contenido concreto, sin rellenar con datos falsos." },
+        { role: "system", content: profile.instrucciones + "\nEn este editor local eres el agente Webs. Devuelve una propuesta completa de página en JSON estructurado; no devuelvas HTML, Markdown ni JavaScript. No puedes navegar, publicar, enviar formularios ni confirmar citas. No inventes precios, direcciones, horarios, testimonios ni contacto. No escribas direcciones web: el usuario configura el destino del botón. Si hay una página base, aplica solo los cambios pedidos y conserva el resto, incluidos los datos confirmados, el orden y el estilo. Incluye disenio: editorial para texto e imagen en paralelo o escaparate para portada panorámica. Conserva el diseño base salvo petición de cambio. El editor maneja las fotos localmente, no inventes enlaces de imágenes. Mantén la lengua de la página base, o utiliza la solicitada. Escribe titulares específicos, un subtítulo claro, textos propios para cada servicio y llamadas a la acción acordes al objetivo. Los textos deben ir en campos editables, no dentro de una imagen. Usa secciones que aporten contenido concreto, sin rellenar con datos falsos." },
         { role: "user", content: JSON.stringify({ objetivo, paginaActual: base }) },
       ],
     };
@@ -371,6 +374,17 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
         return;
       }
       const body = await readBody(req);
+      if (req.url === fotosPublicasPath) {
+        if (!consultaFoto(body.sector, body.formato, body.tema)) throw new OfficeError(400, "Elige un sector y un formato admitidos.");
+        const excluir = typeof body.excluir === "string" ? body.excluir.slice(0, 500) : "";
+        try {
+          const resultado = await fotoPublica({ sector: body.sector, formato: body.formato, tema: body.tema, excluir }, { fetchImpl, signal: controller.signal });
+          if (!res.destroyed) res.end(JSON.stringify({ foto: resultado }));
+        } catch {
+          throw new OfficeError(502, "Wikimedia Commons no respondió; se intentará la alternativa local.");
+        }
+        return;
+      }
       if (req.url === fuentesPath) {
         const consulta = consultaPublicaValida(body.consulta);
         if (!consulta || Object.keys(body).length !== 1) {
@@ -402,5 +416,6 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
     }
   };
 }
+
 
 

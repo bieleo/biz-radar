@@ -345,10 +345,10 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
           </div>}
           {!tarea.entrega && tarea.parcial && <details className="mt-2 text-sm">
             <summary className="cursor-pointer">Ver avance guardado</summary>
-            <Pieza agente={tarea.agente} entrega={tarea.parcial} onEditarWeb={onEditarWeb} />
+            <Pieza agente={tarea.agente} entrega={tarea.parcial} onEditarWeb={onEditarWeb && (pieza => onEditarWeb(pieza, job.objetivo))} />
             <p className="my-2 whitespace-pre-wrap break-words">{tarea.notas || tarea.parcial}</p>
           </details>}
-          {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} onEditarWeb={onEditarWeb} />}
+          {tarea.entrega && <Pieza agente={tarea.agente} entrega={tarea.entrega} onEditarWeb={onEditarWeb && (pieza => onEditarWeb(pieza, job.objetivo))} />}
           {tarea.entrega && <details className="mt-2 text-sm">
             <summary className="w-fit cursor-pointer font-semibold">Ver texto de la entrega <ArrowUpRight size={13} className="inline" aria-hidden="true" /></summary>
             <p className="my-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3">{tarea.entrega}</p>
@@ -364,3 +364,4 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
     </div>}
   </section>;
 }
+

@@ -44,6 +44,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
   const [verTodas, setVerTodas] = useState(false);
   const [abrir, setAbrir] = useState(null);
   const [aviso, setAviso] = useState("");
+  const [datoPendiente, setDatoPendiente] = useState({});
   const [listo, setListo] = useState(false);
   const peticion = useRef(null);
   // Persisted "ejecutando" survives a closed tab. A live Web Lock proves that another tab still owns the job.
@@ -129,7 +130,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
     setMemoria(next);
   }
 
-  async function iniciar(original) {
+  async function iniciar(original, datoNuevo) {
     if (peticion.current) return;
     const controller = new AbortController();
     peticion.current = controller;
@@ -141,7 +142,8 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
         const previo = leerEncargo(storage, original.id);
         if (previo?.estado === "completo") return;
         let primeraEscritura = true;
-        const encargo = previo ?? original;
+        const anterior = previo ?? original;
+        const encargo = datoNuevo !== undefined ? { ...anterior, datoAdicional: datoNuevo.trim() } : anterior;
         let notas = "";
         if (encargo.cuaderno) {
           const actual = leerMemoria(storage);
@@ -158,6 +160,11 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
             if (primeraEscritura) {
               setSeleccion(item.id);
               if (!previo) { setObjetivo(""); setAmbito(""); }
+              if (datoNuevo !== undefined) setDatoPendiente(actual => {
+                const next = { ...actual };
+                delete next[item.id];
+                return next;
+              });
               primeraEscritura = false;
             }
           },
@@ -270,7 +277,14 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
           Abrir borrador local en el editor
         </button>}
       </section>}
-      {job.estado !== "completo" && !ejecutando && <button type="button" className={secundario + " mt-3"} disabled={Boolean(activo) || !listo} onClick={() => iniciar(job)}>
+      {job.estado === "bloqueado" && !ejecutando && <div className="mt-3">
+        <label htmlFor="oficina-dato-pendiente" className="block text-sm font-medium">Añadir un dato para continuar (opcional)</label>
+        <textarea id="oficina-dato-pendiente" maxLength={1000} rows={2} className="mt-1 block w-full rounded-lg border border-input bg-background p-2 text-sm"
+          value={datoPendiente[job.id] ?? job.datoAdicional ?? ""} disabled={Boolean(activo)}
+          onChange={e => setDatoPendiente(v => ({ ...v, [job.id]: e.target.value }))}
+          placeholder="Por ejemplo: el barrio es Sants. No pegues claves ni contraseñas." />
+      </div>}
+      {job.estado !== "completo" && !ejecutando && <button type="button" className={secundario + " mt-3"} disabled={Boolean(activo) || !listo} onClick={() => iniciar(job, datoPendiente[job.id] ?? job.datoAdicional ?? "")}>
         <RotateCw size={14} aria-hidden="true" />{job.tareas.length ? "Continuar tareas pendientes" : "Reintentar planificación"}
       </button>}
       <ol className="mt-4 space-y-3">

@@ -1,3 +1,4 @@
+import { briefImagen } from "./src/lib/oficina/brief-imagen.js";
 import { fotoPublica } from "./local-stock-photos.js";
 import { consultaFoto } from "./src/lib/oficina/fotos-fuentes.js";
 import { createImageEngine, ImageEngineError } from "./local-image-engine.js";
@@ -344,11 +345,8 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
           const body = await readBody(req);
           if (!["portada", "galeria"].includes(body.formato)) throw new OfficeError(400, "Elige portada o galería.");
           const descripcion = field(body.descripcion, 900, "la descripción de la imagen");
-          const escena = body.formato === "portada"
-            ? "Wide editorial hero photography, one inviting place, strong focal point, landscape composition."
-            : "Editorial detail photography, close-up of a representative service or product, different framing from the main cover.";
-          const prompt = escena + " Create a realistic commercial illustration for the type of business described below. Fictional setting and people only; do not claim this is the actual business. No logos, lettering or watermarks. Business context: " + descripcion;
-          const png = await imageEngine.generate({ prompt, formato: body.formato, signal: controller.signal });
+          const brief = briefImagen(descripcion, body.formato);
+          const png = await imageEngine.generate({ ...brief, formato: body.formato, signal: controller.signal });
           if (!res.destroyed) {
             res.setHeader("Content-Type", "image/png");
             res.setHeader("X-Content-Type-Options", "nosniff");
@@ -416,6 +414,7 @@ export function officeMiddleware({ root, fetchImpl = fetch, preferred = process.
     }
   };
 }
+
 
 
 

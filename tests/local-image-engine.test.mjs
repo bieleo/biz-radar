@@ -133,3 +133,12 @@ test("reconoce el modelo SDXL estándar sin variable de entorno", async () => {
   const sinModelo = harness({ modelo, configuracion: "", stop: "missing" });
   assert.match((await sinModelo.engine.status()).mensaje, /sd_xl_base_1\.0\.safetensors/);
 });
+
+
+test("el flujo coloca el sector primero y aplica las exclusiones en el campo negativo", async () => {
+  const { engine, calls } = harness();
+  await engine.generate({ prompt: "Hair salon interior with styling chairs", evitar: "kitchen, ovens" });
+  const graph = calls.find(c => c.path === "/prompt").body.prompt;
+  assert.match(graph["6"].inputs.text, /^Hair salon interior/);
+  assert.match(graph["7"].inputs.text, /^kitchen, ovens, readable text/);
+});

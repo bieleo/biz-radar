@@ -81,6 +81,7 @@ test("el acceso al generador se valida antes de enviar el encargo al motor local
   assert.equal(generado.status,200);
   assert.equal(generado.headers["Content-Type"],"image/png");
   assert.deepEqual(generado.body,expected);
-  assert.match(calls[0].prompt,/Fictional setting/);
+  assert.match(calls[0].prompt,/^Hair salon interior/);
 });
+
 

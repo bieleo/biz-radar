@@ -55,6 +55,15 @@ export const nuevaWeb = () => ({
   secciones: [{ tipo: "Servicios", nombre: "Servicios", texto: "" }],
 });
 
+export const plantillaPeluqueria = () => ({
+  titulo: "Tu peluquería", intro: "Un espacio para cuidar tu pelo y renovar tu estilo. Descubre nuestros servicios y pide tu próxima cita.",
+  boton: "Reservar cita", enlace: "", tema: "claro",
+  secciones: [
+    { tipo: "Servicios", nombre: "Corte y peinado", texto: "Desde un repaso hasta un cambio de look." },
+    { tipo: "Servicios", nombre: "Color y cuidado", texto: "Consulta las opciones de color y los tratamientos disponibles." },
+  ],
+});
+
 export const limiteVersiones = 12;
 export function guardarVersion(proyecto, pagina) {
   const siguiente = validarWeb(pagina);

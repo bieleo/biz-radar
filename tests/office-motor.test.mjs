@@ -150,3 +150,17 @@ test("la bandeja rechaza borradores vacíos o no estructurados", async () => {
   assert.equal(result.status, 502);
   assert.equal(Object.hasOwn(result.body, "respuesta"), false);
 });
+
+test("el coordinador y especialistas reciben memoria aprobada solo en el encargo correspondiente", async () => {
+  const memoria = '{"cuaderno":"Salón A","notas":[{"texto":"El cierre de caja es a las 19:00."}]}';
+  const p = harness();
+  assert.equal((await p.send("plan",{objetivo,memoria})).status,200);
+  assert.equal(JSON.parse(p.calls.at(-1).data.messages[1].content).memoriaAprobada,memoria);
+  const c = harness({ chat:{done:true,message:{content:"Una propuesta"}} });
+  assert.equal((await c.send("ejecutar",{objetivo,...tarea,contexto:"Trabajo previo",memoria})).status,200);
+  const [sys,usr] = c.calls.at(-1).data.messages;
+  assert.match(sys.content,/notas aprobadas como referencia/);
+  assert.equal(JSON.parse(usr.content).entregasPrevias,"Trabajo previo");
+  assert.equal(JSON.parse(usr.content).memoriaAprobada,memoria);
+  assert.equal((await c.send("plan",{objetivo,memoria:"x".repeat(3501)})).status,400);
+});

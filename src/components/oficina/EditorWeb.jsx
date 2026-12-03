@@ -22,6 +22,14 @@ function leer(storage) {
   })) };
 }
 
+export function leerPaginaWebGuardada(storage) {
+  if (!storage.getItem(key)) return null;
+  const data = leer(storage);
+  const pagina = data.proyectos.find(p => p.id === data.activo)?.pagina;
+  if (!pagina || !(pagina.titulo.trim() || pagina.intro.trim() || pagina.secciones.some(s => s.texto.trim()))) return null;
+  return pagina;
+}
+
 function Campo({ label, value, onChange, max, multiline = false, placeholder }) {
   const id = useId();
   const Tag = multiline ? "textarea" : "input";

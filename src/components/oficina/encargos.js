@@ -58,7 +58,7 @@ function contextoPrevio(tareas) {
 }
 
 // Each finished step is persisted before the next request, including after a retry.
-export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias }) {
+export async function ejecutarEncargo(initial, { solicitar, registrar, actividad, agentes, signal, preferencias, memoria = "" }) {
   let job = initial;
   async function persistir(changes) {
     signal.throwIfAborted();
@@ -69,7 +69,7 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
     if (!job.tareas.length) {
       actividad("coordinador");
       await persistir({ estado: "planificando", error: "" });
-      const { tareas } = await solicitar("plan", { objetivo: job.objetivo }, signal);
+      const { tareas } = await solicitar("plan", { objetivo: job.objetivo, ...(memoria && { memoria }) }, signal);
       if (!Array.isArray(tareas) || !tareas.length || tareas.length > 8 ||
           tareas.some(t => !agentes.has(t?.agente) || typeof t.encargo !== "string" || !t.encargo.trim() || t.encargo.length > 2000)) {
         throw new Error("El coordinador devolvió un plan que no se puede ejecutar. Puedes reintentarlo.");
@@ -87,6 +87,7 @@ export async function ejecutarEncargo(initial, { solicitar, registrar, actividad
         encargo: tarea.encargo,
         preferencias: preferencias(tarea.agente),
         contexto: contextoPrevio(job.tareas.slice(0, index)),
+        ...(memoria && { memoria }),
       }, signal);
       if (typeof entrega !== "string" || !entrega.trim()) throw new Error("El especialista no devolvió una entrega. Puedes reintentar este paso.");
       await persistir({ tareas: job.tareas.map((item, i) => i === index ? { ...item, entrega } : item) });

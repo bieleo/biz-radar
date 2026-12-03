@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { DISTRICTS } from "@/lib/districts";
 import { SECTORS, hasCensus } from "@/lib/sectors";
 import { herramientas } from "../../lib/oficina/herramientas.js";
@@ -36,7 +36,8 @@ function contexto() {
   };
 }
 
-function Panel({ agente, onEditarWeb }) {
+function Panel({ agente, onEditarWeb, onAbrirEditor }) {
+  const formId = useId();
   const def = herramientas[agente.id];
   const [values,setValues] = useState(() => inicial(def));
   const [lineas,setLineas] = useState(null);
@@ -116,18 +117,20 @@ function Panel({ agente, onEditarWeb }) {
   return <>
     <h3 className="font-semibold">{agente.nombre}: {def.nombre}</h3>
     <p className="text-sm text-muted-foreground">{def.nota}</p>
-    {def.enlace && <a className="text-sm font-medium underline" href={def.enlace.href}>{def.enlace.label}</a>}
+    {def.enlace && (def.enlace.href === "#editor-web" && onAbrirEditor
+      ? <button type="button" className="text-sm font-medium underline" onClick={onAbrirEditor}>{def.enlace.label}</button>
+      : <a className="text-sm font-medium underline" href={def.enlace.href}>{def.enlace.label}</a>)}
     <form className="space-y-2" onSubmit={ejecutar}>
       <fieldset className="grid gap-3 sm:grid-cols-2" disabled={ocupado}>
         {Object.entries(def.campos).map(([id,f]) => {
           const opts = options(f);
           return <div key={id}>
-            <label htmlFor={"herramienta-"+id} className="text-sm font-medium">{f.label}</label>
+            <label htmlFor={formId + "-" + id} className="text-sm font-medium">{f.label}</label>
             {opts
-              ? <select id={"herramienta-"+id} value={values[id]} className={input} onChange={e=>cambiar(id,e.target.value)}>
+              ? <select id={formId + "-" + id} value={values[id]} className={input} onChange={e=>cambiar(id,e.target.value)}>
                 {Object.entries(opts).map(([v,n])=><option key={v} value={v}>{n}</option>)}
               </select>
-              : <input id={"herramienta-"+id} value={values[id]} className={input} onChange={e=>cambiar(id,e.target.value)}
+              : <input id={formId + "-" + id} value={values[id]} className={input} onChange={e=>cambiar(id,e.target.value)}
                 type={f.type} {...(f.type === "number" ? { step:"any" } : { maxLength:100 })} />}
           </div>;
         })}
@@ -140,8 +143,8 @@ function Panel({ agente, onEditarWeb }) {
         {lineas.map((linea,i)=><li key={i}>{linea}</li>)}
       </ul>
       <form className="space-y-2" onSubmit={enviar}>
-        <label htmlFor="herramienta-pedido" className="text-sm font-medium">Qué debe hacer el agente con este resultado</label>
-        <textarea id="herramienta-pedido" rows={2} className={input} maxLength={800} value={pedido}
+        <label htmlFor={formId + "-pedido"} className="text-sm font-medium">Qué debe hacer el agente con este resultado</label>
+        <textarea id={formId + "-pedido"} rows={2} className={input} maxLength={800} value={pedido}
           placeholder="Ejemplo: resume los hallazgos y propón el siguiente paso."
           disabled={ocupado} onChange={e=>setPedido(e.target.value)} />
         <button className={button} type="submit" disabled={ocupado || !pedido.trim()}>Enviar resultado al agente</button>
@@ -156,17 +159,12 @@ function Panel({ agente, onEditarWeb }) {
   </>;
 }
 
-export default function Herramientas({ agentes, seleccion, onSeleccion, onEditarWeb }) {
-  const disponibles = agentes.filter(a => Object.hasOwn(herramientas,a.id));
-  const elegido = disponibles.find(a=>a.id===seleccion) ?? disponibles[0];
-  if (!elegido) return null;
-  return <section id="herramientas-oficina" className="space-y-3 rounded-2xl border border-border bg-card p-4" aria-labelledby="herramientas-titulo">
-    <h2 id="herramientas-titulo" className="text-xl font-semibold">Herramientas gratuitas de la Oficina</h2>
+export default function Herramientas({ agente, onEditarWeb, onAbrirEditor }) {
+  const tituloId = useId();
+  if (!Object.hasOwn(herramientas, agente.id)) return null;
+  return <section className="space-y-3 rounded-2xl border border-border bg-card p-4" aria-labelledby={tituloId}>
+    <h2 id={tituloId} className="text-xl font-semibold">Herramientas de {agente.nombre}</h2>
     <p className="text-sm text-muted-foreground">Ejecuta la herramienta, revisa el resultado y decide si quieres que el agente lo use. No publica ni envía nada.</p>
-    <label htmlFor="herramienta-agente" className="text-sm font-medium">Especialista</label>
-    <select id="herramienta-agente" className={input} value={elegido.id} onChange={e=>onSeleccion(e.target.value)}>
-      {disponibles.map(a=><option key={a.id} value={a.id}>{a.nombre}</option>)}
-    </select>
-    <Panel key={elegido.id} agente={elegido} onEditarWeb={onEditarWeb} />
+    <Panel key={agente.id} agente={agente} onEditarWeb={onEditarWeb} onAbrirEditor={onAbrirEditor} />
   </section>;
 }

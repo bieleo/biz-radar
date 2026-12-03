@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { camposPreferencias, cargarFicha, guardarFicha } from "../../lib/oficina/preferencias";
 import "./sala.css";
 
@@ -68,59 +68,60 @@ function Preferencias({ agente }) {
   );
 }
 
-export default function Sala({ agentes = [], seleccion, onSeleccion, ocupados = [] }) {
-  const fichaId = useId();
-  const activos = new Set(ocupados);
-  const elegido = agentes.find((agente) => agente.id === seleccion) ?? agentes[0];
-  if (!elegido) return <p>No hay agentes configurados.</p>;
-
+function salasDelEquipo(agentes) {
   const asignados = new Set(zonas.flatMap((zona) => zona.puestos));
   const otras = agentes.filter((agente) => !asignados.has(agente.id));
-  const salas = otras.length ? [...zonas, { nombre: "Otros especialistas", color: "turquesa", puestos: otras.map((agente) => agente.id) }] : zonas;
-  const tono = salas.find((zona) => zona.puestos.includes(elegido.id)).color;
+  return otras.length
+    ? [...zonas, { nombre: "Otros especialistas", color: "turquesa", puestos: otras.map((agente) => agente.id) }]
+    : zonas;
+}
+
+export default function Sala({ agentes = [], onSeleccion, ocupados = [] }) {
+  const activos = new Set(ocupados);
+  if (!agentes.length) return <p>No hay agentes configurados.</p>;
 
   return (
-    <div className="br-sala">
-      <section aria-label="Puestos del equipo" className="br-plano">
-        {salas.map((zona) => {
-          const miembros = zona.puestos.map((id) => agentes.find((agente) => agente.id === id)).filter(Boolean);
-          if (!miembros.length) return null;
-          return (
-            <section className={`br-zona br-tono-${zona.color}`} key={zona.nombre} aria-label={zona.nombre}>
-              <h3>{zona.nombre}</h3>
-              <div className="br-mesas">
-                {miembros.map((agente) => (
-                  <button
-                    className="br-puesto"
-                    key={agente.id}
-                    type="button"
-                    aria-controls={fichaId}
-                    aria-pressed={elegido.id === agente.id}
-                    onClick={() => onSeleccion(agente.id)}
-                  >
-                    <Avatar tono={zona.color} />
-                    <span>{agente.nombre}</span>
-                    {activos.has(agente.id) && <small>En tarea</small>}
-                  </button>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </section>
-      <aside className="br-ficha" id={fichaId} aria-label="Ficha del agente">
-        <div className="br-identidad">
-          <Avatar tono={tono} />
-          <div>
-            <h3>{elegido.nombre}</h3>
-            <span className="br-estado">{activos.has(elegido.id) ? "En tarea" : "Sin tarea en curso"}</span>
-          </div>
+    <section aria-label="Puestos del equipo" className="br-plano">
+      {salasDelEquipo(agentes).map((zona) => {
+        const miembros = zona.puestos.map((id) => agentes.find((agente) => agente.id === id)).filter(Boolean);
+        if (!miembros.length) return null;
+        return (
+          <section className={`br-zona br-tono-${zona.color}`} key={zona.nombre} aria-label={zona.nombre}>
+            <h2>{zona.nombre}</h2>
+            <div className="br-mesas">
+              {miembros.map((agente) => (
+                <button className="br-puesto" key={agente.id} id={`puesto-${agente.id}`}
+                  type="button" onClick={() => onSeleccion(agente.id)}>
+                  <Avatar tono={zona.color} />
+                  <span>{agente.nombre}</span>
+                  {activos.has(agente.id) && <small>En tarea</small>}
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
+export function FichaAgente({ agente, ocupado, tituloRef }) {
+  const tono = zonas.find((zona) => zona.puestos.includes(agente.id))?.color ?? "turquesa";
+  return (
+    <section className="br-ficha" aria-labelledby="oficina-agente-titulo">
+      <div className="br-identidad">
+        <Avatar tono={tono} />
+        <div>
+          <h2 ref={tituloRef} tabIndex={-1} id="oficina-agente-titulo">{agente.nombre}</h2>
+          <span className="br-estado">{ocupado ? "En tarea" : "Sin tarea en curso"}</span>
         </div>
-        <h4>Responsabilidad</h4>
-        <p>{elegido.descripcion}</p>
-        {elegido.instrucciones && <><h4>Instrucciones de trabajo</h4><p>{elegido.instrucciones}</p></>}
-        {elegido.id !== "coordinador" && <Preferencias key={elegido.id} agente={elegido} />}
-      </aside>
-    </div>
+      </div>
+      <p className="mt-2">{agente.descripcion}</p>
+      {agente.instrucciones && <details className="mt-2 text-sm">
+        <summary className="cursor-pointer font-semibold">Instrucciones de trabajo</summary>
+        <p className="mt-2">{agente.instrucciones}</p>
+      </details>}
+      {agente.id !== "coordinador" && <Preferencias agente={agente} />}
+    </section>
   );
 }

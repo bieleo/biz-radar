@@ -43,10 +43,11 @@ test("un agente bloqueado no frena a un agente independiente ni a sus dependient
     assert.equal(accion,"ejecutar");
     llamados.push(datos);
     return { entrega: "Comprobado por " + datos.agente };
-  }, primerIntento);
+  }, { ...primerIntento, datoAdicional: "El barrio es Sants." });
   assert.deepEqual(llamados.map(t=>t.agente), ["buscador","legal"]);
   assert.equal(llamados[0].borradorPrevio, "Lista inicial aún sin verificar");
   assert.equal(llamados[0].incidenciaPrevia, "Falta el ámbito de búsqueda.");
+  assert.equal(llamados[0].datoAdicional, "El barrio es Sants.");
   assert.match(llamados[1].contexto,/Comprobado por buscador/);
   assert.equal(segundoIntento.estado,"completo");
   assert.equal(segundoIntento.tareas[0].problema,"");

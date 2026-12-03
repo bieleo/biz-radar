@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -27,6 +27,31 @@ const dotIcon = (active) =>
     iconAnchor: [9, 9],
   });
 
+const icons = { idle: dotIcon(false), active: dotIcon(true) };
+
+function BusinessMarker({ item, active, onOpen }) {
+  const marker = useRef(null);
+  useEffect(() => {
+    const element = marker.current?.getElement();
+    if (!element) return;
+    function openWithKeyboard(event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) onOpen?.(item, element);
+    }
+    element.addEventListener("keydown", openWithKeyboard);
+    return () => element.removeEventListener("keydown", openWithKeyboard);
+  }, [item, active, onOpen]);
+  return (
+    <Marker ref={marker} position={[item.lat, item.lng]} icon={active ? icons.active : icons.idle}
+      title={"Abrir ficha de " + item.name}
+      eventHandlers={{ click: event => onOpen?.(item, event.target.getElement()) }}>
+      <Tooltip direction="top">{item.name}</Tooltip>
+    </Marker>
+  );
+}
+
 export default function MapPanel({ items, selectedKey, onOpen, center }) {
   const located = useMemo(() => items.filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng)), [items]);
   const points = useMemo(() => located.map((item) => [item.lat, item.lng]), [located]);
@@ -46,18 +71,7 @@ export default function MapPanel({ items, selectedKey, onOpen, center }) {
         <FitBounds points={points} />
         {located.map((item) => {
           const key = item.dedupe_key || item.external_id || item.id;
-          const active = key === selectedKey;
-          return (
-            <Marker
-              key={key}
-              position={[item.lat, item.lng]}
-              icon={dotIcon(active)}
-              title={"Abrir ficha de " + item.name}
-              eventHandlers={{ click: event => onOpen?.(item, event.target.getElement()) }}
-            >
-              <Tooltip direction="top">{item.name}</Tooltip>
-            </Marker>
-          );
+          return <BusinessMarker key={key} item={item} active={key === selectedKey} onOpen={onOpen} />;
         })}
       </MapContainer>
     </div>

@@ -79,7 +79,7 @@ export function guardarVersion(proyecto, pagina) {
 const escape = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fotoHTML = (foto, portada = false) => '<figure><img ' + (portada ? '' : 'loading="lazy" ') + 'src="' +
   escape(fuenteFoto(foto)) + '" alt="' + escape(foto.alt) + '">' +
-  (foto.id ? '<figcaption>Imagen ilustrativa</figcaption>' : '') + '</figure>';
+  ((foto.id || foto.generada) ? '<figcaption>Imagen ilustrativa</figcaption>' : '') + '</figure>';
 
 export function exportarWeb(pagina, { vistaPrevia = false } = {}) {
   const web = validarWeb(pagina);
@@ -114,3 +114,4 @@ figure{margin:0}img{display:block;width:100%;object-fit:cover;aspect-ratio:4/3;b
 @media(max-width:640px){.hero.con-foto.editorial{grid-template-columns:1fr}.hero.escaparate img{aspect-ratio:4/3}}
 </style></head><body><header class="barra"><span class="marca">${titulo}</span>${enlaceGaleria}</header><main><div class="hero ${web.disenio}${portada ? " con-foto" : ""}"><div><h1>${titulo}</h1><p>${escape(web.intro)}</p>${boton}</div>${portada ? fotoHTML(portada, true) : ""}</div><div class="grid">${secciones}</div>${galeriaHTML}</main><footer>${titulo}</footer></body></html>`;
 }
+

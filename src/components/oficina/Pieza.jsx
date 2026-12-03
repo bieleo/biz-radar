@@ -3,7 +3,7 @@ import { cartelPNG, formatoWebM, leerPieza, paginaHTML, videoWebM } from "./piez
 
 const formatos = { imagenes: ["cartel PNG", "png"], video: ["vídeo WebM sin audio", "webm"], webs: ["página HTML", "html"] };
 
-export default function Pieza({ agente, entrega }) {
+export default function Pieza({ agente, entrega, onEditarWeb }) {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
   const pendiente = useRef(null);
@@ -44,6 +44,7 @@ export default function Pieza({ agente, entrega }) {
     <button className="rounded-md border px-3 py-1.5 text-sm font-medium" type="button" onClick={descargar} disabled={procesando}>
       {procesando ? "Preparando archivo…" : "Descargar " + formato[0]}
     </button>
+    {agente === "webs" && onEditarWeb && <button className="ml-2 rounded-md border px-3 py-1.5 text-sm font-medium" type="button" onClick={() => onEditarWeb(pieza)}>Abrir en el editor web</button>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

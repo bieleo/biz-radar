@@ -1,4 +1,4 @@
-import { lazy, useState } from "react";
+import { lazy, useMemo, useRef, useState } from "react";
 import { createFileRoute, ClientOnly, useNavigate } from "@tanstack/react-router";
 import { AlertCircle, Loader2, MapPinned, Plus, Radar as RadarIcon, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { ResultsList } from "@/components/radar/ResultsList";
 import { ManualBusinessDialog } from "@/components/radar/ManualBusinessDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format";
 import { rankBusinesses, sameLocation, publicEmail } from "@/lib/search-priority";
 import { sectorLabel } from "@/lib/sectors";
@@ -35,6 +36,8 @@ function RadarPage() {
   const [phoneOnly, setPhoneOnly] = useState(false);
   const [emailOnly, setEmailOnly] = useState(false);
   const [shown, setShown] = useState(25);
+  const [fichaMapa,setFichaMapa] = useState(null);
+  const marcador = useRef(null);
 
   const runSearch = async () => {
     setLoading(true);
@@ -64,7 +67,7 @@ function RadarPage() {
   };
 
   const saveOne = async (item) => {
-    const key = item.dedupe_key || item.external_id;
+    const key = item.dedupe_key || item.external_id || item.id;
     if (savedIds[key]) return {id:savedIds[key]};
     setSavingKey(key);
     try {
@@ -108,8 +111,33 @@ function RadarPage() {
     toast.success(`${saved} negocios añadidos al CRM.`);
   };
 
-  const filtered = rankBusinesses(result?.items || []).filter(item => (webFilter === "all" || (webFilter === "no" ? !item.website : Boolean(item.website))) && (!phoneOnly || item.phone) && (!emailOnly || publicEmail(item.email)));
-  const items = filtered.slice(0,shown);
+  const filtered = useMemo(() => rankBusinesses(result?.items || []).filter(
+    item => (webFilter === "all" || (webFilter === "no" ? !item.website : Boolean(item.website))) &&
+      (!phoneOnly || item.phone) && (!emailOnly || publicEmail(item.email))
+  ), [result, webFilter, phoneOnly, emailOnly]);
+  const items = useMemo(() => filtered.slice(0,shown), [filtered, shown]);
+
+  function abrirFicha(candidateId) {
+    return navigate({ to: "/negocio/$candidateId", params: { candidateId } });
+  }
+  function abrirDesdeMapa(item, elemento) {
+    const key = item.dedupe_key || item.external_id || item.id;
+    setSelectedKey(key);
+    if (savedIds[key]) {
+      abrirFicha(savedIds[key]);
+    } else {
+      marcador.current = elemento;
+      setFichaMapa(item);
+    }
+  }
+  async function guardarYEntrar() {
+    if (!fichaMapa || savingAll || savingKey) return;
+    const created = await saveOne(fichaMapa);
+    if (created) {
+      setFichaMapa(null);
+      abrirFicha(created.id);
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -205,12 +233,12 @@ function RadarPage() {
                   <MapPanel
                     items={items}
                     selectedKey={selectedKey}
-                    onSelect={setSelectedKey}
+                    onOpen={abrirDesdeMapa}
                     center={result.district_center}
                   />
                 </ClientOnly>
                 <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-                  Límites de distrito: Àrea Metropolitana de Barcelona (CC BY 4.0). Datos de{" "}
+                  Usa la rueda para acercar o alejar y pulsa un punto para abrir la ficha. Límites de distrito: Àrea Metropolitana de Barcelona (CC BY 4.0). Datos de{" "}
                   <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">
                     OpenStreetMap
                   </a>
@@ -223,10 +251,40 @@ function RadarPage() {
         </>
       )}
 
+      <Dialog open={Boolean(fichaMapa)} onOpenChange={open => { if (!open) setFichaMapa(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto" onCloseAutoFocus={event => {
+          if (marcador.current?.isConnected) {
+            event.preventDefault();
+            marcador.current.focus({ preventScroll: true });
+          }
+          marcador.current = null;
+        }}>
+          {fichaMapa && <>
+            <DialogHeader>
+              <DialogTitle className="break-words pr-6">{fichaMapa.name}</DialogTitle>
+              <DialogDescription>Ficha del Radar · Aún no guardada en el CRM</DialogDescription>
+            </DialogHeader>
+            <dl className="space-y-2 break-words text-sm">
+              <div><dt className="font-semibold">Sector y distrito</dt><dd>{sectorLabel(fichaMapa.sector)}{fichaMapa.district && " · " + fichaMapa.district}</dd></div>
+              <div><dt className="font-semibold">Dirección</dt><dd>{fichaMapa.address || "No consta"}</dd></div>
+              <div><dt className="font-semibold">Teléfono</dt><dd>{fichaMapa.phone || "No consta"}</dd></div>
+              <div><dt className="font-semibold">Email</dt><dd>{publicEmail(fichaMapa.email) || "No consta"}</dd></div>
+              <div><dt className="font-semibold">Web</dt><dd>{fichaMapa.website || "No consta en la fuente"}</dd></div>
+              <div><dt className="font-semibold">Fuente</dt><dd>{fichaMapa.source_label || fichaMapa.source || "No consta"}</dd></div>
+            </dl>
+            <DialogFooter>
+              <Button type="button" onClick={guardarYEntrar} disabled={savingAll || Boolean(savingKey)}>
+                {savingKey ? "Guardando…" : "Guardar y abrir ficha del CRM"}
+              </Button>
+            </DialogFooter>
+          </>}
+        </DialogContent>
+      </Dialog>
+
       <ManualBusinessDialog
         open={manualOpen}
         onOpenChange={setManualOpen}
-        onCreated={(created) => navigate({ to: "/negocio/$candidateId", params: { candidateId: created.id } })}
+        onCreated={(created) => abrirFicha(created.id)}
       />
     </div>
   );

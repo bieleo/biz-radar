@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import Sala from "@/components/oficina/Sala";
+import EstadoFuentes from "@/components/oficina/EstadoFuentes.jsx";
 import EstadoMotor from "@/components/oficina/EstadoMotor";
 import CalendarioPruebas from "@/components/oficina/CalendarioPruebas.jsx";
 import Encargos from "@/components/oficina/Encargos.jsx";
@@ -45,6 +46,7 @@ function Oficina() {
         <a className="underline" href="#atencion-pruebas">Probar atención por WhatsApp</a>
       </nav>
       <EstadoMotor />
+      <EstadoFuentes />
       <BandejaPruebas />
       <CalendarioPruebas />
       <Encargos agentes={agentes} onOcupados={actualizarOcupados} onEditarWeb={pieza => setEntregaWeb({ pieza })}

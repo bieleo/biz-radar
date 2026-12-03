@@ -156,7 +156,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, children })
             setHistorial(actual => [item, ...actual.filter(v => v.id !== item.id)].sort((a, b) => b.creado - a.creado));
             if (primeraEscritura) {
               setSeleccion(item.id);
-              if (!previo) setObjetivo("");
+              if (!previo) { setObjetivo(""); setAmbito(""); }
               primeraEscritura = false;
             }
           },

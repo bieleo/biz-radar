@@ -15,8 +15,8 @@ export default defineConfig(({ command, mode }) => {
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     plugins: [
       { name: "bizradar-oficina-local", configureServer(server) {
-        const env = loadEnv(mode, server.config.root, "BIZRADAR_");
-        server.middlewares.use(officeMiddleware({ root: server.config.root, searxPort: puertoSearxngLocal(server.config.root, env.BIZRADAR_SEARXNG_PORT) }));
+        const env = loadEnv(mode, server.config.root, ["BIZRADAR_", "BIZ_RADAR_"]);
+        server.middlewares.use(officeMiddleware({ root: server.config.root, searxPort: puertoSearxngLocal(server.config.root, env.BIZRADAR_SEARXNG_PORT), imageCheckpoint: env.BIZ_RADAR_IMAGE_CHECKPOINT }));
         server.middlewares.use(googleCalendarMiddleware({ env }));
       } },
       { name: "bizradar-local-health", configureServer(server) {
@@ -34,3 +34,4 @@ export default defineConfig(({ command, mode }) => {
     ],
   };
 });
+

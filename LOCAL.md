@@ -74,3 +74,11 @@ En **Oficina de agentes → Probar atención por WhatsApp**, elige una consulta 
 Para comprobar una doble reserva, elige el primer caso y confirma su cita solo en la demo. Después abre la segunda solicitud: se solapa y el botón de confirmación queda bloqueado. Puedes reiniciar la demo sin tocar el CRM, el editor web ni Google Calendar. El panel separado de Calendar requiere autorización de la agenda de pruebas y no está conectado a la bandeja.
 
 No se abre ningún acceso desde Internet. Para probar con mensajes reales más adelante, primero se debe configurar una cuenta y un número de negocio autorizados mediante la [plataforma oficial de WhatsApp Business](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/) y probar recepción y revisión manual. No expongas el servidor local de Biz Radar con un túnel.
+
+### Memoria compartida de la Oficina
+
+Dentro de un encargo, el Coordinador asigna los pasos y cada especialista recibe las entregas previas de ese encargo. Para reutilizar un aprendizaje en otros encargos, abre **Memoria compartida** y añade una nota breve. También puedes pulsar **Preparar nota para la memoria** en el texto de una entrega, corregirla o resumirla, y aprobarla. Las entregas no se añaden solas.
+
+En **Memoria que usará este encargo**, elige el cuaderno general o el cuaderno de un negocio. El valor inicial es **Sin memoria**. Solo se leen notas del cuaderno elegido, hasta cinco por ejecución o reanudación, priorizando coincidencias con el objetivo. Otros cuadernos no se mezclan. Las notas no se mandan a herramientas que no forman parte del encargo, ni son accesibles desde la demo de WhatsApp, el generador de webs o el panel de entregas rápidas.
+
+La memoria se guarda en el navegador de Biz Radar. No reentrena el modelo de Ollama. Corrige o quita notas para que la próxima ejecución use su estado nuevo. Los resultados ya guardados no se reescriben. No guardes contraseñas, teléfonos de clientes ni historiales de conversaciones; en el cuaderno general usa aprendizajes sin datos de ningún negocio.

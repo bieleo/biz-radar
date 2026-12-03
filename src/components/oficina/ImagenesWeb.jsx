@@ -39,7 +39,7 @@ export default function ImagenesWeb() {
   }
   return <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="generador-imagenes-titulo">
     <h3 id="generador-imagenes-titulo" className="text-lg font-semibold">Generador de imágenes</h3>
-    <p className="text-sm text-muted-foreground">Crea ilustraciones en este PC con ComfyUI. Si está disponible, los encargos de webs lo usan antes de pasar a Webs. No son fotos reales del negocio.</p>
+    <p className="text-sm text-muted-foreground">Crea ilustraciones en este PC con ComfyUI. En los encargos de webs primero se prueban fotos reutilizables; si faltan, se generan con este motor. No son fotos reales del negocio.</p>
     <button className={boton} type="button" disabled={ocupado} onClick={() => hacer(false)}>Comprobar motor de imágenes</button>
     <form className="space-y-2" onSubmit={e => { e.preventDefault(); void hacer(true); }}>
       <label className="block text-sm">Describe el negocio y la imagen
@@ -62,3 +62,4 @@ export default function ImagenesWeb() {
     </div>}
   </section>;
 }
+

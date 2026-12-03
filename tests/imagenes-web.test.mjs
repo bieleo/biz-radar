@@ -16,7 +16,7 @@ test("solo crea imágenes automáticas para webs nuevas y permite excluirlas", (
 test("el lote conserva la portada si falla la galería y no genera con el motor apagado", async () => {
   const calls = [];
   const outcome = await prepararImagenesWeb(objetivo, undefined, {
-    estado: async () => ({ disponible: true }), generar: async ({ formato }) => {
+    buscar: async () => null, estado: async () => ({ disponible: true }), generar: async ({ formato }) => {
       calls.push(formato);
       if (formato === "portada") return portada;
       throw new Error("Falló la galería");
@@ -26,7 +26,7 @@ test("el lote conserva la portada si falla la galería y no genera con el motor 
   assert.deepEqual(outcome, { visual: { portada, galeria: [] }, aviso: "Falló la galería" });
   assert.equal(aplicarImagenesWeb(undefined, outcome).portada, portada);
   const offline = await prepararImagenesWeb(objetivo, undefined, {
-    estado: async () => ({ disponible: false, mensaje: "Arranca ComfyUI" }), generar: async () => assert.fail(),
+    buscar: async () => null, estado: async () => ({ disponible: false, mensaje: "Arranca ComfyUI" }), generar: async () => assert.fail(),
   });
   assert.equal(offline.aviso, "Arranca ComfyUI");
 });
@@ -83,3 +83,4 @@ test("el acceso al generador se valida antes de enviar el encargo al motor local
   assert.deepEqual(generado.body,expected);
   assert.match(calls[0].prompt,/Fictional setting/);
 });
+

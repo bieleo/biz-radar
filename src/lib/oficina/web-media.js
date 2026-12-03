@@ -1,3 +1,4 @@
+import { creditosFoto } from "./fotos-fuentes.js";
 import { fotosSalon } from "./web-fotos-salon.js";
 
 export const maxFotos = 3;
@@ -28,7 +29,9 @@ export function validarFoto(foto) {
       !/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$/.test(foto.datos)) {
     throw new Error("La imagen no es válida o supera el tamaño permitido.");
   }
-  return { datos: foto.datos, alt: foto.alt, ...(foto.generada === true && { generada: true }) };
+  const credito = foto.credito == null ? null : creditosFoto(foto.credito);
+  if (foto.credito != null && !credito) throw new Error("No se pudo verificar el crédito de la foto pública.");
+  return { datos: foto.datos, alt: foto.alt, ...(credito && { credito }), ...(foto.generada === true && !credito && { generada: true }) };
 }
 export function validarVisual(visual = visualVacio()) {
   if (!visual || !Array.isArray(visual.galeria) || visual.galeria.length > maxFotos) throw new Error("La galería no es válida.");
@@ -59,4 +62,5 @@ export async function fotoDesdeArchivo(archivo) {
     throw new Error("No pude reducir esta foto. Prueba con otra.");
   } finally { bitmap.close(); }
 }
+
 

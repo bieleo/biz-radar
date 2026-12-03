@@ -44,6 +44,7 @@ function Foto({ foto, label, onFoto, onArchivo }) {
       if (file) void onArchivo(file, onFoto);
     }} />
     {foto && <>
+      {foto.credito && <p className="text-xs text-muted-foreground">Foto ilustrativa de Wikimedia Commons · <a className="underline" href={foto.credito.fuente} target="_blank" rel="noreferrer">{foto.credito.autor}</a> · {foto.credito.nombre}. El crédito se incluye al descargar.</p>}
       {(foto.id || foto.generada) && <p className="text-xs text-muted-foreground">Imagen ilustrativa, no es una foto del negocio.</p>}
       <Campo label={"Descripción: " + label} value={foto.alt} onChange={alt => onFoto({ ...foto, alt })} max={140} />
       <button type="button" className={button} onClick={() => onFoto(null)}>Quitar {label.toLowerCase()}</button>
@@ -175,7 +176,7 @@ export default function EditorWeb({ entregaWeb }) {
     let imagenes;
     try {
       if (modo === "crear" && quiereImagenesWeb(peticion, { editor: true })) {
-        setMensaje("Imágenes está preparando la portada y la galería antes de pasar a Webs…");
+        setMensaje("Imágenes busca fotos con permiso y genera las que falten antes de pasar a Webs…");
         imagenes = await prepararImagenesWeb(peticion, abort.signal);
         setMensaje("Webs está preparando la propuesta…");
       }
@@ -260,6 +261,7 @@ export default function EditorWeb({ entregaWeb }) {
           </label>
           <Campo label="Instrucciones para Webs" value={peticion} onChange={setPeticion} max={2500} multiline
             placeholder="Ejemplo: haz la página más moderna y añade manicura sin inventar el precio." />
+          {modo === "crear" && <p className="text-xs text-muted-foreground">Puedes añadir una línea «Fotos públicas: tema genérico» para buscar otras imágenes. No incluyas datos de clientes.</p>}
           <button type="submit" className={button} disabled={!peticion.trim()}>{modo === "crear" ? "Pedir una página" : "Pedir cambios"}</button>
         </fieldset>
       </form>
@@ -338,5 +340,6 @@ export default function EditorWeb({ entregaWeb }) {
     <p role="status" className="text-sm">{cargandoFoto ? "Preparando la foto para guardarla sin subirla…" : ocupado ? mensaje || "El agente Webs está preparando la propuesta…" : mensaje}</p>
   </section>;
 }
+
 
 

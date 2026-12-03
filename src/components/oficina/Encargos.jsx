@@ -293,7 +293,7 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
         {entregadas > 0 && <p className="mt-1">Las entregas anteriores siguen guardadas. No se repetirán al continuar.</p>}
       </div>}
       {((job.generandoImagenes && ejecutando) || describirVisualWeb(job.imagenesWeb)) && <p className="my-2 text-sm" role="status">
-        {job.generandoImagenes && ejecutando ? "Imágenes está preparando la portada y la galería antes de pasar a Webs…" : describirVisualWeb(job.imagenesWeb)}
+        {job.generandoImagenes && ejecutando ? "Imágenes busca fotos con permiso y genera las que falten antes de pasar a Webs…" : describirVisualWeb(job.imagenesWeb)}
       </p>}
       {job.borradorLocal && job.estado !== "completo" && <section className="my-3 rounded-xl border border-border p-3 text-sm" aria-label="Alternativa local">
         <h3 className="font-semibold">Web preparada sin Ollama</h3>
@@ -368,5 +368,6 @@ export default function Encargos({ agentes, onOcupados, onEditarWeb, onAbrirBorr
     </div>}
   </section>;
 }
+
 
 

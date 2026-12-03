@@ -77,9 +77,16 @@ export function guardarVersion(proyecto, pagina) {
 }
 
 const escape = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const creditoHTML = foto => {
+  const c = foto.credito;
+  if (!c) return foto.id || foto.generada ? '<figcaption>Imagen ilustrativa</figcaption>' : "";
+  return '<figcaption>Imagen ilustrativa: <a href="' + escape(c.fuente) + '">' + escape(c.titulo) + '</a> · ' +
+    escape(c.autor) + ' · <a href="' + escape(c.licencia) + '">' + escape(c.nombre) +
+    '</a> · optimizada y encuadrada para la web</figcaption>';
+};
 const fotoHTML = (foto, portada = false) => '<figure><img ' + (portada ? '' : 'loading="lazy" ') + 'src="' +
   escape(fuenteFoto(foto)) + '" alt="' + escape(foto.alt) + '">' +
-  ((foto.id || foto.generada) ? '<figcaption>Imagen ilustrativa</figcaption>' : '') + '</figure>';
+  creditoHTML(foto) + '</figure>';
 
 export function exportarWeb(pagina, { vistaPrevia = false } = {}) {
   const web = validarWeb(pagina);
@@ -109,9 +116,10 @@ p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.85em 0}.hero p{max-width:3
 .grid,.fotos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}
 .card{background:var(--tarjeta);border-radius:.9rem;padding:clamp(1.1rem,3vw,2rem);border-top:2px solid var(--acento)}
 figure{margin:0}img{display:block;width:100%;object-fit:cover;aspect-ratio:4/3;background:var(--tarjeta);border-radius:.9rem}
-.hero.editorial img{aspect-ratio:1.15}.fotos img{aspect-ratio:4/3}figcaption{font-size:.77rem;margin:.35rem 0;color:var(--acento)}
+.hero.editorial img{aspect-ratio:1.15}.fotos img{aspect-ratio:4/3}figcaption a{color:inherit}figcaption{font-size:.77rem;margin:.35rem 0;color:var(--acento)}
 .galeria{margin:clamp(2rem,6vw,5rem) 0}footer{margin-top:3rem;padding:1.2rem 0;border-top:1px solid currentColor;font-size:.85rem}
 @media(max-width:640px){.hero.con-foto.editorial{grid-template-columns:1fr}.hero.escaparate img{aspect-ratio:4/3}}
 </style></head><body><header class="barra"><span class="marca">${titulo}</span>${enlaceGaleria}</header><main><div class="hero ${web.disenio}${portada ? " con-foto" : ""}"><div><h1>${titulo}</h1><p>${escape(web.intro)}</p>${boton}</div>${portada ? fotoHTML(portada, true) : ""}</div><div class="grid">${secciones}</div>${galeriaHTML}</main><footer>${titulo}</footer></body></html>`;
 }
+
 

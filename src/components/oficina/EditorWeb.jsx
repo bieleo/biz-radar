@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { enlaceWeb, exportarWeb, guardarVersion, limiteVersiones, limites, nuevaWeb, temas, tipos, validarWeb } from "../../lib/oficina/editor-web.js";
 import { pedirMotor } from "./encargos.js";
 
@@ -23,11 +23,13 @@ function leer(storage) {
 }
 
 function Campo({ label, value, onChange, max, multiline = false, placeholder }) {
+  const id = useId();
   const Tag = multiline ? "textarea" : "input";
-  return <label className="block text-sm font-medium">{label}
-    <Tag className={control} value={value} onChange={e => onChange(e.target.value)} maxLength={max}
+  return <div>
+    <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+    <Tag id={id} className={control} value={value} onChange={e => onChange(e.target.value)} maxLength={max}
       placeholder={placeholder} {...(multiline ? { rows: 3 } : {})} />
-  </label>;
+  </div>;
 }
 
 export default function EditorWeb({ entregaWeb }) {
